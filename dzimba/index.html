@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b130c">
+<title>Dzimba: Houses of Stone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b130c;--panel:#2a1e13;--panel2:#352617;--line:#4d3820;--txt:#f6ecd9;--mut:#bfa98a;--gold:#f0b400;--green:#1e9a4a;--red:#d62f2f;--sea:#2a7fb0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:Nunito,system-ui,sans-serif;overscroll-behavior:none}
+body{background:radial-gradient(ellipse at top,#3a2714 0,#1b130c 60%) fixed}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+input,select{font:inherit}
+.screen{display:none;min-height:100%}.screen.on{display:block}
+h1,h2,h3{font-family:Fredoka,sans-serif;margin:.2em 0}
+.wrap{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+.brand{text-align:center;padding-top:18px}
+.brand h1{font-size:44px;letter-spacing:.5px;line-height:1;background:linear-gradient(#ffe08a,#f0a500);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand .sub{color:var(--mut);font-weight:700;letter-spacing:2px;text-transform:uppercase;font-size:12px;margin-top:6px}
+.flagbar{height:6px;display:flex;border-radius:3px;overflow:hidden;margin:14px auto;max-width:220px}
+.flagbar i{flex:1}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.field{display:block;width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:#140e08;color:var(--txt);font-size:17px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 16px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-weight:800;font-size:15px}
+.btn.big{width:100%;padding:15px;font-size:17px;margin-top:10px}
+.btn.pri{background:linear-gradient(#f6c22e,#d99a00);color:#2a1a00;border-color:#f6c22e}
+.btn.grn{background:linear-gradient(#27b25a,#178040);border-color:#27b25a}
+.btn.red{background:#5a1d1d;border-color:#8a2e2e}
+.btn:disabled{opacity:.38;cursor:default}
+.row{display:flex;gap:10px;align-items:center}
+.mut{color:var(--mut)}.small{font-size:13px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,40px);background:#000d;color:#fff;padding:11px 16px;border-radius:12px;opacity:0;transition:.25s;z-index:99;max-width:90vw;text-align:center;font-weight:700;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.net{position:fixed;top:0;left:0;right:0;background:#8a2e2e;color:#fff;text-align:center;font-weight:800;font-size:13px;padding:5px;z-index:98;display:none}
+.net.on{display:block}
+/* lobby */
+.plist{list-style:none;padding:0;margin:0}
+.plist li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid #0006;flex:none}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.swatches button{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
+.swatches button.sel{border-color:#fff}
+.code{font-family:Fredoka;font-size:40px;letter-spacing:8px;color:var(--gold);text-align:center}
+.set{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;font-size:14px}
+.set select,.set input[type=number]{background:#140e08;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:190px}
+.set input[type=number]{width:76px}
+.mod{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.mod b{font-family:Fredoka;font-size:16px}
+.switch{position:relative;display:inline-block;width:46px;height:26px;flex:none;margin-top:2px}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:#4d3820;border-radius:20px;transition:.2s}
+.switch span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+span{background:var(--green)}
+.switch input:checked+span:before{transform:translateX(20px)}
+/* game */
+#game.on{display:flex;flex-direction:column;height:100dvh}
+.top{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#140e08cc;border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:13px;font-weight:800;white-space:nowrap}
+.chip.gold{color:var(--gold)}
+.main{flex:1;display:flex;min-height:0}
+.boardwrap{flex:1;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 45%,#2f8bc0,#1a5878 70%,#123f57)}
+#board{width:100%;height:100%;display:block}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:38px;height:38px;border-radius:10px;background:#000a;color:#fff;font-size:20px;font-weight:800}
+.prompt{position:absolute;left:8px;right:56px;top:8px;background:#000b;border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px;pointer-events:none}
+.prompt:empty{display:none}
+.side{width:380px;flex:none;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--bg);min-height:0}
+.players{display:flex;gap:6px;padding:8px;overflow-x:auto;flex:none}
+.pl{flex:1 0 auto;min-width:94px;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px 8px;font-size:12px;position:relative}
+.pl.cur{border-color:var(--gold);box-shadow:0 0 0 2px #f0b40044}
+.pl .nm{font-weight:800;font-size:13px;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.pl .vp{font-family:Fredoka;font-size:18px;color:var(--gold)}
+.pl .off{opacity:.5}
+.hand{display:flex;gap:6px;padding:6px 8px;flex:none}
+.res{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;padding:5px 2px}
+.res .i{font-size:22px;line-height:1.1}.res .n{font-family:Fredoka;font-size:20px}
+.res.zero{opacity:.45}
+.res .lbl{font-size:10px;color:var(--mut);font-weight:800;text-transform:uppercase}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 8px;flex:none}
+.actions .btn{padding:9px 4px;font-size:13px;flex-direction:column;gap:1px;border-radius:12px;min-height:54px}
+.actions .btn .ic{font-size:20px}
+.actions .btn.sel{outline:3px solid var(--gold)}
+.logbox{flex:1;overflow-y:auto;padding:6px 10px;font-size:13px;min-height:60px;border-top:1px solid var(--line)}
+.logbox div{padding:3px 0;border-bottom:1px dashed #ffffff10}
+.offerbar{margin:6px 8px;background:#20402a;border:1px solid #2f7a45;border-radius:12px;padding:9px 10px;font-size:14px;flex:none}
+.offerbar:empty{display:none}
+.offerbar .row{margin-top:6px;flex-wrap:wrap}
+/* sheets */
+.sheet{position:fixed;inset:0;background:#000a;z-index:50;display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .box{background:var(--panel);width:100%;max-width:560px;max-height:88dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:16px 16px max(18px,env(safe-area-inset-bottom));border:1px solid var(--line)}
+@media(min-width:700px){.sheet{align-items:center}.sheet .box{border-radius:20px}}
+.stepper{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 12px}
+.stepper .c{background:var(--panel2);border:1px solid var(--line);border-radius:12px;text-align:center;padding:6px 2px;user-select:none}
+.stepper .c .i{font-size:24px}
+.stepper .c .n{font-family:Fredoka;font-size:20px}
+.stepper .c .have{font-size:11px;color:var(--mut)}
+.stepper .c .pm{display:flex;justify-content:center;gap:4px;margin-top:4px}
+.stepper .c .pm button{width:28px;height:28px;border-radius:8px;background:#140e08;font-weight:800}
+.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 12px}
+.pick button{background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:8px 2px;font-size:12px;font-weight:800}
+.pick button .i{font-size:24px;display:block}
+.pick button.sel{border-color:var(--gold);background:#4a3510}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;padding:10px;border-radius:10px;background:var(--panel2);font-weight:800}
+.tabs button.sel{background:var(--gold);color:#2a1a00}
+.cardl{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--panel2)}
+.cardl .ic{font-size:30px}
+.cardl .t{flex:1}
+.costs td{padding:5px 6px;border-bottom:1px solid var(--line);font-size:14px}
+.rules h3{margin-top:14px;color:var(--gold)}
+.rules p,.rules li{font-size:14px;line-height:1.45}
+.over{text-align:center}
+.over .trophy{font-size:70px}
+.dice{display:inline-flex;gap:4px;vertical-align:middle}
+.die{width:26px;height:26px;background:#fff;border-radius:6px;display:inline-block;position:relative}
+.timer{font-variant-numeric:tabular-nums}
+@media(max-width:899px){
+  .main{flex-direction:column}
+  .side{width:auto;border-left:0;border-top:1px solid var(--line);max-height:52%}
+  .res .lbl{display:none}.res .i{font-size:20px}
+  .logbox{display:none}
+  .side.showlog .logbox{display:block;max-height:110px}
+}
+@keyframes pulse{0%,100%{opacity:.95}50%{opacity:.35}}
+.tgt{animation:pulse 1.1s infinite;cursor:pointer}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+</style>
+</head>
+<body>
+<div class="net" id="net">Reconnecting…</div>
+<div class="toast" id="toast"></div>
+
+<!-- HOME -->
+<section class="screen on" id="home"><div class="wrap">
+  <div class="brand">
+    <div id="logo"></div>
+    <h1>Dzimba</h1>
+    <div class="sub">Houses of Stone</div>
+    <div class="flagbar"><i style="background:#1e9a4a"></i><i style="background:#f0b400"></i><i style="background:#d62f2f"></i><i style="background:#111"></i><i style="background:#d62f2f"></i><i style="background:#f0b400"></i><i style="background:#1e9a4a"></i></div>
+  </div>
+  <div class="card">
+    <label class="mut small" for="name">Your name</label>
+    <input class="field" id="name" maxlength="14" placeholder="e.g. Camden" autocomplete="off">
+    <button class="btn big pri" id="create">Create a room</button>
+    <div class="row" style="margin-top:12px">
+      <input class="field" id="joincode" maxlength="4" placeholder="Room code" style="text-transform:uppercase;letter-spacing:4px;text-align:center;flex:1" autocomplete="off">
+      <button class="btn grn" id="join" style="padding:13px 20px">Join</button>
+    </div>
+    <button class="btn big" id="resume" style="display:none">Rejoin my last game</button>
+  </div>
+  <div class="card rules" id="rulesHome"></div>
+</div></section>
+
+<!-- LOBBY -->
+<section class="screen" id="lobby"><div class="wrap">
+  <div class="brand"><h1 style="font-size:32px">Dzimba</h1></div>
+  <div class="card" style="text-align:center">
+    <div class="mut small">Room code: friends tap Join and type</div>
+    <div class="code" id="lcode">----</div>
+    <button class="btn" id="share">Share invite link</button>
+  </div>
+  <div class="card">
+    <h3>Players <span class="mut small" id="pcount"></span></h3>
+    <ul class="plist" id="plist"></ul>
+    <div class="mut small" style="margin-top:10px">Your colour</div>
+    <div class="swatches" id="swatches"></div>
+    <button class="btn big" id="addbot" style="display:none">🤖 Add a computer player</button>
+  </div>
+  <div class="card">
+    <h3>Add-on modules</h3>
+    <div id="mods"></div>
+  </div>
+  <div class="card">
+    <h3>House rules</h3>
+    <div class="set" id="sets"></div>
+    <button class="btn" id="resetsets" style="margin-top:12px;display:none">Reset to standard rules</button>
+  </div>
+  <button class="btn big pri" id="start" style="display:none">Start the game</button>
+  <div class="mut small" id="waithost" style="text-align:center;margin-top:12px">Waiting for the host to start…</div>
+  <button class="btn big red" id="leave1">Leave room</button>
+</div></section>
+
+<!-- GAME -->
+<section class="screen" id="game">
+  <div class="top">
+    <span class="chip gold" id="gcode"></span>
+    <span class="chip" id="gdice"></span>
+    <span class="chip" id="gseason" style="display:none"></span>
+    <span class="chip" id="gmarket" style="display:none"></span>
+    <span class="chip timer" id="gtimer" style="display:none"></span>
+    <span style="flex:1"></span>
+    <button class="chip" id="bcosts">Costs</button>
+    <button class="chip" id="brules">Rules</button>
+    <button class="chip" id="bmenu">☰</button>
+  </div>
+  <div class="main">
+    <div class="boardwrap" id="bw">
+      <svg id="board"></svg>
+      <div class="prompt" id="prompt"></div>
+      <div class="zoom"><button id="zin">+</button><button id="zout">−</button><button id="zfit" style="font-size:14px">fit</button></div>
+    </div>
+    <div class="side" id="side">
+      <div class="players" id="players"></div>
+      <div class="offerbar" id="offerbar"></div>
+      <div class="hand" id="hand"></div>
+      <div class="actions" id="actions"></div>
+      <div class="logbox" id="log"></div>
+    </div>
+  </div>
+</section>
+
+<div class="sheet" id="sheet"><div class="box" id="sheetbox"></div></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
