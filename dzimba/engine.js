@@ -41,7 +41,7 @@ E.CARDS = {
   ranger: { name: 'Ranger', text: 'Move the baboon troop and take 1 card from someone next to its new tile. Counts toward Strongest Rangers.' },
   nhimbe: { name: 'Nhimbe work party', text: 'Your neighbours help out: build 2 footpaths for free.' },
   harvest: { name: 'Good harvest', text: 'Take any 2 resources from the bank.' },
-  marketday: { name: 'Market day', text: 'Name a resource. Every other player hands you all of theirs.' },
+  marketday: { name: 'Mukando payout', text: 'Your savings club pays out: name a resource, and every other player hands you all of theirs.' },
   landmark: { name: 'Landmark', text: 'Worth 1 victory point. Kept secret until the game ends.' }
 };
 E.LANDMARKS = ['Great Zimbabwe', 'Matobo Hills', 'Chimanimani', 'Mana Pools', 'Hwange', 'Nyanga', 'Khami Ruins', 'Lake Kariba'];
@@ -550,7 +550,7 @@ E.apply = function (s, a) {
     case 'addBot': {
       if (!isHost || s.phase !== 'lobby') return null;
       if (s.players.length >= s.settings.maxPlayers) return 'The room is full.';
-      const names = ['Sekuru Bot', 'Gogo Bot', 'Tinashe Bot', 'Rudo Bot', 'Farai Bot', 'Chipo Bot', 'Tatenda Bot'];
+      const names = ['Sekuru', 'Gogo', 'Tinashe', 'Rudo', 'Farai', 'Chipo', 'Tatenda'];
       const nm = names.find(n => !s.players.some(p => p.name === n)) || 'Bot';
       return E.apply(s, { t: 'join', pid: 'bot-' + Math.random().toString(36).slice(2, 8), name: nm, bot: true });
     }
@@ -708,7 +708,7 @@ function playAct(s, me, a) {
     let n = 0;
     s.players.forEach((o, i) => { if (i !== me) { n += o.res[a.res]; o.res[a.res] = 0; } });
     pl.res[a.res] += n; T.sub = null;
-    log(s, '🧺 Market day! ' + pl.name + ' collected ' + n + ' ' + E.RES_INFO[a.res].icon + ' from everyone.', me); return null;
+    log(s, '💰 Mukando payout! ' + pl.name + ' collected ' + n + ' ' + E.RES_INFO[a.res].icon + ' from everyone.', me); return null;
   }
 
   switch (a.t) {
@@ -796,7 +796,7 @@ function playAct(s, me, a) {
       const give = cleanRes(a.give), get = cleanRes(a.get);
       if (!total(give) || !total(get)) return 'Choose what you give and what you want.';
       if (!E.canAfford(pl.res, give)) return 'You don\'t have those cards.';
-      T.offer = { give, get, resp: {}, id: s.seq + 1 };
+      T.offer = { give, get, resp: {}, id: s.seq + 1, at: Date.now() }; T.offers = (T.offers || 0) + 1;
       log(s, pl.name + ' offers ' + fmtRes(give) + ' for ' + fmtRes(get) + '.', me);
       return null;
     }
@@ -871,8 +871,12 @@ E.botMove = function (s, p) {
   }
   if (p !== T.p) {
     if (T.offer && T.offer.resp[p] == null) {
-      const o = T.offer;
-      const ok = E.canAfford(pl.res, o.get) && total(o.give) >= total(o.get) && RES.every(k => !o.get[k] || pl.res[k] - o.get[k] >= 1);
+      const o = T.offer, tgt = botTarget(s, p), nd = need(pl, tgt);
+      const leader = E.publicVP(s, T.p) >= s.settings.vpToWin - 2;
+      const helps = RES.some(k => o.give[k] && nd[k]);
+      const hurts = RES.some(k => o.get[k] && pl.res[k] - o.get[k] < (tgt[k] || 0));
+      const generous = total(o.give) > total(o.get) && !hurts;
+      const ok = E.canAfford(pl.res, o.get) && !leader && ((helps && !hurts && total(o.give) >= total(o.get)) || generous);
       return { t: 'respond', accept: ok };
     }
     return null;
@@ -883,7 +887,7 @@ E.botMove = function (s, p) {
     s.board.hexes.forEach((h, hi) => {
       if (!E.baboonOK(s, hi)) return;
       let sc = 0;
-      t.hexV[hi].forEach(v => { const b = s.buildings[v]; if (!b) return; const w = (h.n ? PIPS[h.n] : 0) * (b.k === 'encl' ? 2 : 1); sc += b.p === p ? -3 * w - 5 : w + E.publicVP(s, b.p); });
+      t.hexV[hi].forEach(v => { const b = s.buildings[v]; if (!b) return; const w = (h.n ? PIPS[h.n] : 0) * (b.k === 'encl' ? 2 : 1); sc += b.p === p ? -3 * w - 5 : w + 2 * E.publicVP(s, b.p) + (E.publicVP(s, b.p) >= s.settings.vpToWin - 2 ? 12 : 0); });
       sc += E.rand() * 0.5;
       if (sc > bs) { bs = sc; best = hi; }
     });
@@ -897,7 +901,13 @@ E.botMove = function (s, p) {
     return { t: 'harvest', res: r };
   }
   if (T.sub === 'marketday') { const sums = {}; RES.forEach(k => { sums[k] = s.players.reduce((a, o, i) => a + (i === p ? 0 : o.res[k]), 0); }); return { t: 'marketday', res: RES.slice().sort((a, b) => sums[b] - sums[a])[0] }; }
-  if (T.offer) return { t: 'cancelOffer' };
+  if (T.offer) {
+    const o = T.offer, yes = Object.keys(o.resp).filter(i => o.resp[i] === 'yes').map(Number);
+    if (yes.length) { yes.sort((a, b) => E.publicVP(s, a) - E.publicVP(s, b)); return { t: 'acceptOffer', with: yes[0] }; }
+    const others = s.players.length - 1;
+    if (Object.keys(o.resp).length >= others || Date.now() - (o.at || 0) > 6000) return { t: 'cancelOffer' };
+    return null;
+  }
   if (!T.rolled) {
     const hasR = pl.cards.some(c => c.k === 'ranger' && c.t !== T.n);
     if (hasR && !T.cardPlayed && t.hexV[s.board.baboon].some(v => s.buildings[v] && s.buildings[v].p === p)) return { t: 'play', k: 'ranger' };
@@ -912,11 +922,30 @@ E.botMove = function (s, p) {
   if (E.canAfford(pl.res, E.COST.home) && L.home.length && used.home < lim.home) { const v = L.home.slice().sort((a, b) => vScore(s, b, p) - vScore(s, a, p))[0]; return { t: 'build', k: 'home', at: v }; }
   const playable = pl.cards.filter(c => c.k !== 'landmark' && (s.settings.cardsSameTurn || c.t !== T.n));
   if (!T.cardPlayed && playable.length) {
-    const c = playable[0];
-    if (c.k !== 'nhimbe' || L.path.length) return { t: 'play', k: c.k };
+    const onMe = t.hexV[s.board.baboon].some(v => s.buildings[v] && s.buildings[v].p === p);
+    const othersR = Math.max(0, ...s.players.map((o, i) => i === p ? 0 : o.played.ranger));
+    const wantRanger = s.settings.baboons && (onMe || (pl.played.ranger + 1 >= s.settings.rangersMin && pl.played.ranger + 1 > othersR) || pl.cards.filter(c => c.k === 'ranger').length >= 2);
+    const bestPile = Math.max(...RES.map(k => s.players.reduce((a, o, i) => a + (i === p ? 0 : o.res[k]), 0)));
+    const c = playable.find(c => (c.k === 'nhimbe' && L.path.length) || c.k === 'harvest' || (c.k === 'marketday' && bestPile >= 4) || (c.k === 'ranger' && wantRanger));
+    if (c) return { t: 'play', k: c.k };
   }
   if (!L.home.length && E.canAfford(pl.res, E.COST.path) && L.path.length && used.path < lim.path) return { t: 'build', k: 'path', at: pickPath(s, p, L.path) };
   if (E.canAfford(pl.res, E.COST.card) && s.deck.length && (total(pl.res) > 5 || used.home >= lim.home)) return { t: 'buyCard' };
+  // ask the table for a swap first, then fall back to the bank
+  if (!T.offers && !T.noOffer) {
+    if (E.rand() < 0.4) T.noOffer = true;
+    const tgt = botTarget(s, p), nd = need(pl, tgt), miss = Object.keys(nd);
+    const missN = miss.reduce((a, k) => a + nd[k], 0);
+    if (!T.noOffer && missN === 1) {
+      const spare = RES.filter(k => !nd[k] && pl.res[k] - (tgt[k] || 0) >= 1).sort((a, b) => pl.res[b] - pl.res[a])[0];
+      if (spare) { const give = emptyRes(), get = emptyRes(); give[spare] = 1; get[miss[0]] = 1; return { t: 'offer', give, get }; }
+    }
+  }
+  // longest trade route push
+  if (E.canAfford(pl.res, E.COST.path) && L.path.length && used.path < lim.path && total(pl.res) >= 4) {
+    const lead = Math.max(...s.players.map((o, i) => i === p ? 0 : o.route || 0));
+    if ((pl.route || 0) + 2 >= Math.max(lead, s.settings.routeMin - 1) && s.awards.route !== p) return { t: 'build', k: 'path', at: pickPath(s, p, L.path) };
+  }
   // bank trade towards the next build
   const target = L.encl.length && used.encl < lim.encl && pl.res.gold + pl.res.maize >= 3 ? E.COST.encl : L.home.length ? E.COST.home : E.COST.path;
   const n = need(pl, target), rates = E.tradeRates(s, p);
@@ -927,6 +956,13 @@ E.botMove = function (s, p) {
   }
   return { t: 'end' };
 };
+function botTarget(s, p) {
+  const pl = s.players[p], L = E.legal(s, p), lim = limits(s), used = piecesUsed(s, p);
+  if (L.encl.length && used.encl < lim.encl && pl.res.gold + pl.res.maize >= 3) return E.COST.encl;
+  if (L.home.length && used.home < lim.home) return E.COST.home;
+  if (L.encl.length && used.encl < lim.encl) return E.COST.encl;
+  return E.COST.card;
+}
 function pickPath(s, p, list) {
   const t = topoOf(s);
   let best = list[0], bs = -1e9;
@@ -947,6 +983,7 @@ E.viewFor = function (s, pid) {
   delete v.diceDeck; delete v.seasonDeck;
   if (v.deck) v.deck = v.deck.length;
   if (v.players) v.players.forEach((pl, i) => {
+    pl.isMe = i === me; pl.isHost = s.players[i].pid === s.hostPid; delete pl.pid;
     if (!pl.res) return;
     pl.nres = total(pl.res);
     pl.ncards = pl.cards.length;

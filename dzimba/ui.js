@@ -33,7 +33,7 @@ const RULES = '<h2>How to play Dzimba</h2>' +
   '<h3>Starting out</h3><p>Everyone places a homestead plus a footpath, then everyone places a second pair in reverse order. Your second homestead collects one card from each tile it touches. Homesteads can never sit right next to another building.</p>' +
   '<h3>Your turn</h3><ol><li>Roll the dice. Everyone collects.</li><li>Trade with the bank (4 for 1, or better at a trading post on the shore), or offer a trade to the other players.</li><li>Build, buy Indaba cards, and play one Indaba card.</li><li>End your turn.</li></ol>' +
   '<h3>What things cost</h3><ul><li><b>Footpath</b> (0 points): 🪵 🪨</li><li><b>Homestead</b> (1 point): 🪵 🪨 🐄 🌽. It must sit on one of your footpaths.</li><li><b>Great Enclosure</b> (2 points, replaces a homestead): 🌽🌽 🪙🪙🪙</li><li><b>Indaba card</b>: 🐄 🌽 🪙</li></ul>' +
-  '<h3>Rolling a 7: the baboons</h3><p>Anyone holding more than 7 cards gives half to the baboons (rounded down). Then the roller moves the 🐒 troop to a new tile. That tile stops producing, and the roller takes one random card from a player with a building on it.</p>' +
+  '<h3>Rolling a 7: the baboons</h3><p>Anyone holding more than 7 cards (you can change this limit) gives half to the baboons (rounded down). Then the roller moves the 🐒 troop to a new tile. That tile stops producing, and the roller takes one random card from a player with a building on it.</p>' +
   '<h3>Indaba cards</h3><ul><li><b>Ranger</b>: move the baboons and steal, like a 7. You can play it before you roll.</li><li><b>Nhimbe work party</b>: 2 free footpaths.</li><li><b>Good harvest</b>: take any 2 cards from the bank.</li><li><b>Market day</b>: name a resource, and everyone gives you all of theirs.</li><li><b>Landmark</b>: a secret 1 point.</li></ul>' +
   '<p>You can play one card per turn, but not the turn you buy it.</p>' +
   '<h3>Bonus points</h3><ul><li><b>Longest Trade Route</b> (2 points): the first player with an unbroken run of 5 footpaths. Someone has to beat the run to take it.</li><li><b>Strongest Rangers</b> (2 points): the first player to play 3 Rangers. Someone has to play more to take it.</li></ul>' +
@@ -97,6 +97,7 @@ function hostAct(a, c) {
   if (err) { if (c) c.send({ t: 'err', text: err }); else toast(err); }
   saveHost(); broadcast();
 }
+if (/debug/.test(location.search)) window.__dz = { get hs() { return hostState; }, broadcast: () => broadcast() };
 function saveHost() { store.set('hostState', hostState); }
 function broadcast() {
   conns.forEach((c, k) => { if (c.open) c.send({ t: 'state', s: E.viewFor(hostState, k) }); });
@@ -105,6 +106,7 @@ function broadcast() {
 setInterval(() => { if (role === 'host') conns.forEach(c => c.open && c.send({ t: 'ping' })); }, 3000);
 
 /* host: computer players and the turn timer */
+let botWaitUntil = 0;
 setInterval(() => {
   if (role !== 'host' || !hostState || (hostState.phase !== 'setup' && hostState.phase !== 'play')) return;
   const s = hostState;
@@ -114,6 +116,7 @@ setInterval(() => {
     if (s.seq !== before || true) { saveHost(); broadcast(); }
     return;
   }
+  if (Date.now() < botWaitUntil) return;
   const w = E.waitingOn(s);
   for (let i = 0; i < s.players.length; i++) {
     const pl = s.players[i];
@@ -125,9 +128,11 @@ setInterval(() => {
     const err = E.apply(s, Object.assign({ pid: pl.pid }, m));
     if (err) { if (s.phase === 'play' && s.turn.p === i && !s.turn.sub && s.turn.rolled) E.apply(s, { t: 'end', pid: pl.pid }); else E.timeout(s); }
     saveHost(); broadcast();
+    // give people time to watch what the computer player just did
+    botWaitUntil = Date.now() + (m.t === 'roll' ? 1600 : m.t === 'moveBaboon' || m.t === 'steal' ? 1300 : m.t === 'build' || m.t === 'play' ? 700 : 150);
     return; // one move per tick so humans can follow along
   }
-}, 750);
+}, 500);
 
 function startClient(c) {
   role = 'client'; code = c;
@@ -218,7 +223,7 @@ function renderLobby(v) {
   $('lcode').textContent = v.code;
   $('pcount').textContent = '(' + v.players.length + ' of ' + v.settings.maxPlayers + ')';
   $('plist').innerHTML = v.players.map((p, i) => '<li><span class="dot" style="background:' + colorHex(p.color) + '"></span><b>' + esc(p.name) + '</b>' +
-    (p.bot ? ' 🤖' : '') + (p.isHost ? ' <span class="mut small">host</span>' : '') + (p.isMe ? ' <span class="mut small">(you)</span>' : '') +
+    (p.bot ? ' 🤖' : '') + (p.isHost ? ' <span class="mut small">host</span>' : '') + (p.isMe ? ' <span class="you">YOU</span>' : '') +
     (p.online === false && !p.bot ? ' <span class="mut small">offline</span>' : '') + '<span style="flex:1"></span>' +
     (v.isHost && !p.isHost ? '<button class="btn" data-kick="' + i + '" style="padding:5px 10px">Remove</button>' : '') + '</li>').join('');
   const mine = v.players[v.me];
@@ -233,13 +238,17 @@ function renderLobby(v) {
   // don't rebuild controls while someone is typing in them
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#sets')) return;
   $('mods').innerHTML = E.MODULES.map(m => '<div class="mod"><label class="switch"><input type="checkbox" data-set="' + m.k + '"' + (S[m.k] ? ' checked' : '') + (host ? '' : ' disabled') + '><span></span></label><div><b>' + m.name + '</b><div class="mut small">' + m.text + '</div></div></div>').join('');
-  $('sets').innerHTML = E.SETTING_INFO.map(si => {
+  const KEY = ['vpToWin', 'mapSize', 'turnSeconds', 'friendlyBaboons'];
+  const row = si => {
     let ctl;
     if (si.type === 'bool') ctl = '<label class="switch"><input type="checkbox" data-set="' + si.k + '"' + (S[si.k] ? ' checked' : '') + (host ? '' : ' disabled') + '><span></span></label>';
     else if (si.type === 'num') ctl = '<input type="number" inputmode="numeric" data-set="' + si.k + '" min="' + si.min + '" max="' + si.max + '" value="' + S[si.k] + '"' + (host ? '' : ' disabled') + '>';
     else ctl = '<select data-set="' + si.k + '"' + (host ? '' : ' disabled') + '>' + si.opts.map(o => '<option value="' + o[0] + '"' + (S[si.k] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
     return '<div>' + si.label + '</div><div>' + ctl + '</div>';
-  }).join('');
+  };
+  const open = $('moresets') && $('moresets').open;
+  $('sets').innerHTML = E.SETTING_INFO.filter(si => KEY.includes(si.k)).map(row).join('') +
+    '<details id="moresets" style="grid-column:1/-1"' + (open ? ' open' : '') + '><summary style="cursor:pointer;font-weight:800;color:var(--gold);padding:8px 0">More house rules ▸</summary><div class="set">' + E.SETTING_INFO.filter(si => !KEY.includes(si.k)).map(row).join('') + '</div></details>';
 }
 document.addEventListener('change', e => {
   const k = e.target.dataset && e.target.dataset.set; if (!k) return;
@@ -263,8 +272,9 @@ $('share').addEventListener('click', async () => {
 /* ---------- art & icons ---------- */
 const ART = 'art/';
 const COIN = '<span class="coin"></span>';
-const ic = k => k === 'gold' ? COIN : RI[k].icon;
-const iconize = html => html.replace(/🪙/g, COIN);
+const ic = k => '<img class="ri" src="' + ART + 'scard-' + k + '.webp" alt="' + RI[k].name + '" title="' + RI[k].name + '">';
+const EMO = { '🪵': 'timber', '🪨': 'stone', '🐄': 'cattle', '🌽': 'maize', '🪙': 'gold' };
+const iconize = html => html.replace(/🪵|🪨|🐄|🌽|🪙/gu, m => ic(EMO[m]));
 const fmtHTML = r => RES.filter(k => r[k]).map(k => r[k] + ' ' + ic(k)).join(' ') || 'nothing';
 const RES_DOT = { timber: '#3f7f34', stone: '#9a958d', cattle: '#f2efe6', maize: '#f2c230', gold: '#e0a50b' };
 function shade(hex, f) {
@@ -275,7 +285,7 @@ function shade(hex, f) {
 function svgCoin(x, y, r) {
   return '<g transform="translate(' + x + ',' + y + ')"><circle r="' + r + '" fill="url(#gcoin)" stroke="#8f5b00" stroke-width="' + (r * .14) + '"/><circle r="' + (r * .68) + '" fill="none" stroke="#fff2a8" stroke-opacity=".7" stroke-width="' + (r * .1) + '"/></g>';
 }
-function svgRes(k, x, y, size) { return k === 'gold' ? svgCoin(x, y - size * .35, size * .42) : '<text x="' + x + '" y="' + y + '" font-size="' + size + '" text-anchor="middle">' + RI[k].icon + '</text>'; }
+function svgRes(k, x, y, size) { const r = size * .55; return '<image href="' + ART + 'scard-' + k + '.webp" x="' + (x - r) + '" y="' + (y - size * .35 - r) + '" width="' + 2 * r + '" height="' + 2 * r + '" clip-path="url(#portclip)" preserveAspectRatio="xMidYMid slice"/>'; }
 
 /* ---------- board (2.5D: tiles tilted back, pieces standing up) ---------- */
 const S = 60, K = 0.8, D = 10; // hex radius, vertical squash, tile thickness
@@ -289,7 +299,7 @@ function boardBounds(v) {
   const t = E.topology(v.board.hexes);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   t.vertices.forEach(p => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); });
-  const m = 0.8;
+  const m = 0.6;
   return { x: (x0 - m) * S, y: (y0 - m) * S * K - 20, w: (x1 - x0 + 2 * m) * S, h: (y1 - y0 + 2 * m) * S * K + 40 };
 }
 function setVB() { $('board').setAttribute('viewBox', [vb.x, vb.y, vb.w, vb.h].map(n => n.toFixed(1)).join(' ')); }
@@ -336,7 +346,7 @@ function renderBoard(v) {
     '<linearGradient id="clay" x1="0" x2="1"><stop offset="0" stop-color="#f3dfb8"/><stop offset=".6" stop-color="#d9b88a"/><stop offset="1" stop-color="#9c7a4c"/></linearGradient>' +
     '<linearGradient id="granite" x1="0" x2="1"><stop offset="0" stop-color="#d8d2c6"/><stop offset=".6" stop-color="#a9a297"/><stop offset="1" stop-color="#6e685f"/></linearGradient>' +
     '<linearGradient id="hexshade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>' +
-    '<clipPath id="tokclip"><circle r="17"/></clipPath>';
+    '<clipPath id="tokclip"><circle r="23"/></clipPath><clipPath id="portclip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>';
   Object.keys(TCOL).filter(tk => tk !== 'hidden').forEach(tk => { defs += '<pattern id="tx-' + tk + '" patternContentUnits="objectBoundingBox" width="1" height="1"><image href="' + ART + 'simple-' + tk + '.webp" width="1" height="1" preserveAspectRatio="xMidYMid slice"/></pattern>'; });
   v.players.forEach((p, i) => { defs += pieceDefs(colorHex(p.color), i); });
   defs += '</defs>';
@@ -384,12 +394,16 @@ function renderBoard(v) {
   // footpaths
   const fresh = k => freshPieces[k] && Date.now() - freshPieces[k] < 650;
   Object.keys(v.paths || {}).forEach(eid => { const e = t.edges[eid]; const pc = pathPiece(t.vertices[e.v[0]], t.vertices[e.v[1]], colorHex(v.players[v.paths[eid]].color)); h += fresh('e' + eid) ? '<g class="drop">' + pc + '</g>' : pc; });
+  const anyT = tg.edges.length || tg.verts.length || tg.hexes.length;
+  if (anyT) h += '<rect x="' + (vb.x - 2000) + '" y="' + (vb.y - 2000) + '" width="' + (vb.w + 4000) + '" height="' + (vb.h + 4000) + '" fill="#000" opacity=".28" pointer-events="none"/>';
+  const myCol = v.me >= 0 && v.players[v.me] ? colorHex(v.players[v.me].color) : '#fff';
   // edge targets
   tg.edges.forEach(eid => {
     const e = t.edges[eid], a = t.vertices[e.v[0]], b = t.vertices[e.v[1]], A = P(a.x, a.y), B = P(b.x, b.y);
     const s1 = P(a.x + (b.x - a.x) * .2, a.y + (b.y - a.y) * .2), s2 = P(a.x + (b.x - a.x) * .8, a.y + (b.y - a.y) * .8);
-    h += '<g data-e="' + eid + '" style="cursor:pointer"><line x1="' + A[0] + '" y1="' + A[1] + '" x2="' + B[0] + '" y2="' + B[1] + '" stroke="transparent" stroke-width="26"/>' +
-      '<line class="tgt" x1="' + s1[0] + '" y1="' + s1[1] + '" x2="' + s2[0] + '" y2="' + s2[1] + '" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 9"/></g>';
+    h += '<g data-e="' + eid + '" class="ghost" style="cursor:pointer"><line x1="' + A[0] + '" y1="' + A[1] + '" x2="' + B[0] + '" y2="' + B[1] + '" stroke="transparent" stroke-width="34"/>' +
+      '<line class="tgt" x1="' + s1[0] + '" y1="' + s1[1] + '" x2="' + s2[0] + '" y2="' + s2[1] + '" stroke="#fff" stroke-width="13" stroke-linecap="round"/>' +
+      '<line x1="' + s1[0] + '" y1="' + s1[1] + '" x2="' + s2[0] + '" y2="' + s2[1] + '" stroke="' + myCol + '" stroke-width="7" stroke-linecap="round" opacity=".85"/></g>';
   });
   // buildings, back to front so nearer pieces overlap farther ones
   Object.keys(v.buildings || {}).sort((a, b) => t.vertices[a].y - t.vertices[b].y).forEach(vid => {
@@ -400,16 +414,18 @@ function renderBoard(v) {
   // baboons
   if (v.board.baboon != null && v.board.baboon >= 0 && babAnimUntil < Date.now()) {
     const bh = v.board.hexes[v.board.baboon], c = E.hexCenter(bh.q, bh.r), [bx, by] = P(c.x - .45, c.y - .1);
-    h += '<g transform="translate(' + bx.toFixed(1) + ',' + by.toFixed(1) + ')"><ellipse cy="15" rx="17" ry="6" fill="#000" opacity=".5"/><circle r="18" fill="#1b130c"/><circle r="17" fill="#e8d8b8"/>' +
-      '<text y="7" font-size="20" text-anchor="middle">🐒</text><image href="' + ART + 'token-baboon.webp" x="-17" y="-17" width="34" height="34" clip-path="url(#tokclip)" preserveAspectRatio="xMidYMid slice"/><circle r="17" fill="none" stroke="#c21d1d" stroke-width="2.5"/></g>';
+    h += poly(v.board.baboon, 0, ' fill="#1b130c" opacity=".42" pointer-events="none"');
+    h += '<g transform="translate(' + bx.toFixed(1) + ',' + by.toFixed(1) + ')" pointer-events="none"><ellipse cy="21" rx="22" ry="7" fill="#000" opacity=".5"/><circle r="24" fill="#1b130c"/><circle r="23" fill="#e8d8b8"/>' +
+      '<text y="8" font-size="26" text-anchor="middle">🐒</text><image href="' + ART + 'token-baboon.webp" x="-23" y="-23" width="46" height="46" clip-path="url(#tokclip)" preserveAspectRatio="xMidYMid slice"/><circle r="23" fill="none" stroke="#c21d1d" stroke-width="3"/></g>';
   }
   // vertex targets
   tg.verts.forEach(vid => {
     const p = t.vertices[vid], q = P(p.x, p.y);
-    h += '<g data-v="' + vid + '" style="cursor:pointer"><circle cx="' + q[0] + '" cy="' + q[1] + '" r="20" fill="transparent"/>' +
-      '<circle class="tgt" cx="' + q[0] + '" cy="' + q[1] + '" r="10" fill="#ffffff70" stroke="#fff" stroke-width="3"/></g>';
+    const ghost = mode === 'encl' ? '' : '<g class="gp">' + rondavel(q[0], q[1], v.me, .9) + '</g>';
+    h += '<g data-v="' + vid + '" class="ghost" style="cursor:pointer"><circle cx="' + q[0] + '" cy="' + q[1] + '" r="26" fill="transparent"/>' +
+      '<circle class="tgt" cx="' + q[0] + '" cy="' + q[1] + '" r="11" fill="' + myCol + '" fill-opacity=".55" stroke="#fff" stroke-width="3.5"/>' + ghost + '</g>';
   });
-  tg.hexes.forEach(hi => { h += poly(hi, 0, ' data-h="' + hi + '" class="tgt" fill="#ffffff35" stroke="#fff" stroke-width="4" style="cursor:pointer"'); });
+  tg.hexes.forEach(hi => { h += poly(hi, 0, ' data-h="' + hi + '" class="tgt" fill="#ffe06630" stroke="#ffd84a" stroke-width="5" stroke-linejoin="round" style="cursor:pointer"'); });
   svg.innerHTML = h;
 }
 // hide the emoji fallbacks once the painted tiles have loaded
@@ -523,7 +539,7 @@ function renderGame(v) {
     const cur = (v.phase === 'play' && T.p === i) || (v.phase === 'setup' && v.setup.order[v.setup.i] === i);
     const col = colorHex(p.color);
     const aw = (v.awards && v.awards.route === i ? '<span class="aw" title="Longest Trade Route">🛤️+2</span>' : '') + (v.awards && v.awards.rangers === i ? '<span class="aw" title="Strongest Rangers">🛡️+2</span>' : '') + (v.bridge === i ? '<span class="aw" title="Falls Bridge">🌉+2</span>' : '');
-    return '<div class="pl' + (cur ? ' cur' : '') + '"><div class="ava" style="background:linear-gradient(' + shade(col, .25) + ',' + shade(col, -.3) + ')">' + initials(p.name) + '</div>' +
+    return '<div class="pl' + (cur ? ' cur' : '') + (v.phase === 'over' ? (i === v.winner ? ' winner' : '') : p.vp >= v.settings.vpToWin - 2 ? ' danger' : '') + '"><div class="ava" style="background:linear-gradient(' + shade(col, .25) + ',' + shade(col, -.3) + ')">' + initials(p.name) + '</div>' +
       '<div class="who"><div class="nm"><span class="' + (p.online === false && !p.bot ? 'off' : '') + '">' + esc(p.name) + '</span>' + (p.bot ? ' 🤖' : '') + (p.isMe ? ' <span class="mut small">(you)</span>' : '') + '</div>' +
       '<div class="stats"><span title="Resource cards"><i class="mini"></i>' + p.nres + '</span><span title="Indaba cards"><i class="mini dev"></i>' + p.ncards + '</span><span title="Rangers played">🛡️' + (p.played ? p.played.ranger : 0) + '</span><span title="Longest footpath run">🛤️' + (p.route || 0) + '</span>' + (v.settings.mod_safari ? '<span title="Animals spotted">📸' + (p.animals || []).length + '</span>' : '') + aw + '</div></div>' +
       '<div class="vpb">' + p.vp + '<small>PTS</small></div></div>';
@@ -534,12 +550,6 @@ function renderGame(v) {
   const lg = $('log'), atBottom = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 30;
   lg.innerHTML = (v.log || []).map(l => '<div' + (l.p != null && v.players[l.p] ? ' style="border-left:3px solid ' + colorHex(v.players[l.p].color) + '"' : '') + '>' + iconize(esc(l.text)) + '</div>').join('');
   if (atBottom) lg.scrollTop = lg.scrollHeight;
-  if (T.lastSteal && T.lastSteal.k && T.lastSteal.i !== renderGame.lastSteal) {
-    renderGame.lastSteal = T.lastSteal.i;
-    const ls = T.lastSteal;
-    if (ls.by === me) toast('You took 1 ' + RI[ls.k].name + ' from ' + v.players[ls.from].name);
-    else if (ls.from === me) toast(v.players[ls.by].name + ' took your ' + RI[ls.k].name);
-  }
   autoSheets(v);
 }
 
@@ -550,7 +560,9 @@ function resCard(k, n, extra) {
 function renderHand(v) {
   const my = v.players[v.me], T = v.turn || {};
   if (!my || !my.res) { $('hand').innerHTML = ''; return; }
-  let h = RES.map(k => resCard(k, my.res[k] - ((tradeOpen && pickState && pickState.give) ? pickState.give[k] : 0))).join('');
+  const src = handHold || my.res, tot = RES.reduce((a, k) => a + src[k], 0), over = v.settings.baboons && tot > v.settings.discardLimit;
+  let h = '<div class="htot' + (over ? ' over' : '') + '" title="' + (over ? 'Careful: on a 7 you lose half' : 'Cards in hand') + '"><b>' + tot + '</b><span>' + (over ? 'at risk' : 'cards') + '</span></div>';
+  h += RES.map(k => resCard(k, src[k] - ((tradeOpen && pickState && pickState.give) ? pickState.give[k] : 0))).join('');
   const groups = {};
   (my.cards || []).forEach(c => { groups[c.k] = (groups[c.k] || 0) + 1; });
   const ks = Object.keys(groups);
@@ -593,18 +605,22 @@ function renderPanel(v) {
     }
     return;
   }
+  if (T.sub === 'nhimbe' && T.p === me) { el.innerHTML = '<h4>🛤️ Nhimbe work party</h4><div class="mut small" style="margin-bottom:8px">Tap glowing edges for ' + T.nhimbe + ' more free footpath' + (T.nhimbe > 1 ? 's' : '') + '.</div><div class="prow"><button class="btn" id="nhdone">Done</button></div>'; return; }
   if (!tradeOpen) { el.innerHTML = ''; return; }
   const ps = pickState, rates = E.tradeRates(v, me);
   const gk = RES.filter(k => ps.give[k]), wk = RES.filter(k => ps.get[k]);
   const gN = RES.reduce((a, k) => a + ps.give[k], 0), wN = RES.reduce((a, k) => a + ps.get[k], 0);
   const bankOK = gk.length === 1 && wk.length === 1 && ps.give[gk[0]] === rates[gk[0]] * wN;
+  let hint = '';
+  if (gk.length === 1 && !bankOK) { const need = rates[gk[0]] * Math.max(1, wN) - ps.give[gk[0]]; hint = need > 0 ? 'Add ' + need + ' more ' + ic(gk[0]) + ' to trade with the bank' : 'Want ' + Math.floor(ps.give[gk[0]] / rates[gk[0]]) + ' card(s) for a bank trade'; }
+  else if (gk.length > 1) hint = 'The bank only takes one kind of card at a time';
   el.innerHTML = '<h4>🤝 Trade<button class="x" id="tclose" title="Close">✕</button></h4>' +
     '<div class="row small mut">You give: tap cards in your hand (tap here to take back)</div><div class="slots">' + (gN ? slotCards(ps.give, 'give') : '<span class="empty">Nothing yet</span>') + '</div>' +
     '<div class="row small mut">You want</div><div class="getrow">' + RES.map(k => '<button data-want="' + k + '" title="' + RI[k].name + '">' + ic(k) + '</button>').join('') + '</div>' +
     '<div class="slots">' + (wN ? slotCards(ps.get, 'get') : '<span class="empty">Tap above to choose</span>') + '</div>' +
     '<div class="prow"><button class="btn pri" id="sendoffer"' + (gN && wN ? '' : ' disabled') + '>Offer to players</button>' +
     '<button class="btn grn" id="banktrade"' + (bankOK ? '' : ' disabled') + ' title="Your rates: ' + RES.map(k => RI[k].name + ' ' + rates[k] + ':1').join(', ') + '">Bank ' + (gk.length === 1 ? rates[gk[0]] + ':1' : '') + '</button></div>' +
-    '<div class="mut small" style="margin-top:6px">Bank rates: ' + RES.map(k => ic(k) + ' ' + rates[k] + ':1').join(' · ') + '</div>';
+    (hint ? '<div class="small" style="margin-top:6px;color:#ffd84a">' + hint + '</div>' : '') + '<div class="mut small" style="margin-top:6px">Bank rates: ' + RES.map(k => ic(k) + ' ' + rates[k] + ':1').join(' · ') + '</div>';
 }
 $('panel').addEventListener('click', e => {
   if (!view) return;
@@ -612,6 +628,7 @@ $('panel').addEventListener('click', e => {
   const r = e.target.closest('[data-resp]'); if (r) return send({ t: 'respond', accept: r.dataset.resp === '1' });
   if (e.target.closest('#ocancel')) return send({ t: 'cancelOffer' });
   if (e.target.closest('#tclose')) { tradeOpen = false; renderGame(view); return; }
+  if (e.target.closest('#nhdone')) { send({ t: 'nhimbeDone' }); return; }
   const w = e.target.closest('[data-want]'); if (w) { pickState.get[w.dataset.want]++; pickState.give[w.dataset.want] = 0; renderGame(view); return; }
   const s = e.target.closest('[data-slot]');
   if (s) { const [side, k] = s.dataset.slot.split(':'); if (side !== 'x' && pickState[side][k] > 0) { pickState[side][k]--; renderGame(view); } return; }
@@ -630,7 +647,7 @@ function pieceIcon(k, col) {
   if (k === 'encl') return '<svg class="pc" viewBox="-26 -32 52 48">' + d + enclosure(0, 0, id) + '</svg>';
   return '';
 }
-function costDots(c) { return '<div class="cost">' + RES.map(k => Array(c[k] || 0).fill('<i style="background:' + RES_DOT[k] + '"></i>').join('')).join('') + '</div>'; }
+function costDots(c, have) { return '<div class="cost">' + RES.map(k => { const out = []; for (let j = 0; j < (c[k] || 0); j++) out.push('<b class="' + (have && have[k] > j ? 'ok' : 'no') + '">' + ic(k) + '</b>'); return out.join(''); }).join('') + '</div>'; }
 function dieSVG(n, s) {
   const P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[n] || [];
   return '<svg width="' + s + '" height="' + s + '" viewBox="-12 -12 24 24"><rect x="-11" y="-9" width="22" height="22" rx="5" fill="#b89f78"/><rect x="-11" y="-11" width="22" height="21" rx="5" fill="#fbf5e8" stroke="#6b4e2a" stroke-width=".8"/>' + P.map(p => '<circle cx="' + p[0] * 5.5 + '" cy="' + (p[1] * 5.5 - .5) + '" r="2.1" fill="' + (n === 1 ? '#c21d1d' : '#2a1a0a') + '"/>').join('') + '</svg>';
@@ -642,30 +659,32 @@ function renderActions(v) {
   const lim = v.phase === 'play' && my ? E.limits(v) : null, used = lim ? E.piecesUsed(v, me) : null;
   const L = myTurn && T.rolled ? E.legal(v, me) : { path: [], home: [], encl: [] };
   const col = my ? colorHex(my.color) : '#888';
-  const btn = (id, inner, title, ok, extra) => '<button class="ab ' + (extra || '') + (ok ? ' can' : '') + (mode === id ? ' sel' : '') + '" data-act="' + id + '" title="' + title + '"' + (ok ? '' : ' disabled') + '>' + inner + '</button>';
-  const dice = T.dice ? dieSVG(T.dice[0], 26) + dieSVG(T.dice[1], 26) : dieSVG(5, 26) + dieSVG(2, 26);
+  const why = (cost, legal, left, label) => !myTurn ? 'Wait for your turn' : !T.rolled ? 'Roll the dice first' : cost && !can(cost) ? 'You need ' + RES.filter(k => (cost[k] || 0) > my.res[k]).map(k => ((cost[k] || 0) - my.res[k]) + ' more ' + RI[k].name).join(', ') : legal === 0 ? 'No spot to build a ' + label + ' yet' : left === 0 ? 'No ' + label + 's left' : '';
+  const btn = (id, inner, title, ok, extra, reason) => '<button class="ab ' + (extra || '') + (ok ? ' can' : ' off') + (mode === id ? ' sel' : '') + '" data-act="' + id + '" title="' + title + '"' + (ok ? '' : ' data-why="' + esc(reason || '') + '"') + '>' + inner + '</button>';
+  const dice = T.dice ? dieSVG(T.dice[0], 26) + dieSVG(T.dice[1], 26) : dieSVG(0, 26) + dieSVG(0, 26);
   if (v.phase === 'over') { $('actions').innerHTML = '<button class="btn pri" data-act="scores">🏆 Final scores</button>' + (v.isHost ? '<button class="btn grn" data-act="newgame">🔁 New game</button>' : ''); return; }
   let h = '';
-  h += btn('trade', '<span style="font-size:24px">🤝</span><span class="ttl">Trade</span>', 'Trade with players or the bank', myTurn && T.rolled, tradeOpen ? 'sel' : '');
-  h += btn('buy', '<span style="font-size:22px">📜</span><span class="ttl">Indaba</span>' + costDots(E.COST.card), 'Buy an Indaba card: cattle, maize, gold', myTurn && T.rolled && can(E.COST.card) && v.deck > 0);
-  h += btn('path', pieceIcon('path', col) + '<span class="ttl">Path</span>' + costDots(E.COST.path), 'Footpath: timber, granite', myTurn && T.rolled && can(E.COST.path) && L.path.length && used.path < lim.path);
-  h += btn('home', pieceIcon('home', col) + '<span class="ttl">Home</span>' + costDots(E.COST.home), 'Homestead (1 pt): timber, granite, cattle, maize', myTurn && T.rolled && can(E.COST.home) && L.home.length && used.home < lim.home);
-  h += btn('encl', pieceIcon('encl', col) + '<span class="ttl">Enclosure</span>' + costDots(E.COST.encl), 'Great Enclosure (2 pts): 2 maize, 3 gold', myTurn && T.rolled && can(E.COST.encl) && L.encl.length && used.encl < lim.encl);
-  if (v.settings.mod_falls && v.bridge == null && myTurn && T.rolled && can(E.COST.bridge)) h += btn('bridge', '<span style="font-size:22px">🌉</span><span class="ttl">Bridge</span>' + costDots(E.COST.bridge), 'Falls Bridge (2 pts)', true);
+  h += btn('trade', '<span style="font-size:24px">🤝</span><span class="ttl">Trade</span>', 'Trade with players or the bank', myTurn && T.rolled, tradeOpen ? 'sel' : '', why());
+  h += btn('buy', '<span style="font-size:22px">📜</span><span class="ttl">Indaba</span>' + costDots(E.COST.card, my && my.res), 'Buy an Indaba card: cattle, maize, gold', myTurn && T.rolled && can(E.COST.card) && v.deck > 0, '', v.deck > 0 ? why(E.COST.card) : 'The Indaba deck is empty');
+  h += btn('path', pieceIcon('path', col) + '<span class="ttl">Path</span>' + costDots(E.COST.path, my && my.res), 'Footpath: timber, granite', myTurn && T.rolled && can(E.COST.path) && L.path.length && used.path < lim.path, '', why(E.COST.path, L.path.length, used && lim.path - used.path, 'footpath'));
+  h += btn('home', pieceIcon('home', col) + '<span class="ttl">Home</span>' + costDots(E.COST.home, my && my.res), 'Homestead (1 pt): timber, granite, cattle, maize', myTurn && T.rolled && can(E.COST.home) && L.home.length && used.home < lim.home, '', why(E.COST.home, L.home.length, used && lim.home - used.home, 'homestead'));
+  h += btn('encl', pieceIcon('encl', col) + '<span class="ttl">Enclosure</span>' + costDots(E.COST.encl, my && my.res), 'Great Enclosure (2 pts): 2 maize, 3 gold', myTurn && T.rolled && can(E.COST.encl) && L.encl.length && used.encl < lim.encl, '', why(E.COST.encl, L.encl.length, used && lim.encl - used.encl, 'Great Enclosure'));
+  if (v.settings.mod_falls && v.bridge == null && myTurn && T.rolled && can(E.COST.bridge)) h += btn('bridge', '<span style="font-size:22px">🌉</span><span class="ttl">Bridge</span>' + costDots(E.COST.bridge, my && my.res), 'Falls Bridge (2 pts)', true);
   const rollable = myTurn && !T.rolled;
   h += '<button class="ab dicebtn' + (rollable ? ' go' : '') + '" data-act="roll" title="Roll the dice"' + (rollable ? '' : ' disabled style="opacity:1"') + '><span class="dd">' + dice + '</span><span class="ttl">' + (rollable ? 'ROLL' : T.dice ? 'Rolled ' + (T.dice[0] + T.dice[1]) : 'Dice') + '</span></button>';
-  h += btn('end', '<span style="font-size:22px">⏭️</span><span class="ttl">End turn</span>', 'End your turn', myTurn && T.rolled, myTurn && T.rolled ? 'end' : '');
+  h += btn('end', '<span style="font-size:22px">⏭️</span><span class="ttl">End turn</span>', 'End your turn', myTurn && T.rolled, myTurn && T.rolled ? 'end' : '', why());
   $('actions').innerHTML = h;
 }
 $('actions').addEventListener('click', e => {
   const btn = e.target.closest('[data-act]'); if (!btn || btn.disabled || !view) return;
+  if (btn.classList.contains('off')) { const w = btn.dataset.why; if (w) toast(w); shakeEl(btn); return; }
   const a = btn.dataset.act, v = view;
   if (a === 'roll') send({ t: 'roll' });
   else if (a === 'end') { mode = null; tradeOpen = false; send({ t: 'end' }); }
   else if (a === 'path' || a === 'home' || a === 'encl') { mode = mode === a ? null : a; tradeOpen = false; renderGame(v); }
   else if (a === 'buy') send({ t: 'buyCard' });
   else if (a === 'bridge') send({ t: 'build', k: 'bridge' });
-  else if (a === 'trade') { tradeOpen = !tradeOpen; mode = null; pickState = { kind: 'trade', give: zero(), get: zero() }; renderGame(v); }
+  else if (a === 'trade') { if (tradeOpen) return; tradeOpen = true; mode = null; pickState = { kind: 'trade', give: zero(), get: zero() }; renderGame(v); }
   else if (a === 'scores') overSheet(v);
   else if (a === 'newgame') send({ t: 'newGame' });
 });
@@ -673,7 +692,7 @@ document.addEventListener('keydown', e => {
   if (!view || view.phase !== 'play' || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   const map = { r: 'roll', e: 'end', p: 'path', h: 'home', c: 'encl', t: 'trade', b: 'buy', ' ': 'roll' };
   const a = map[e.key.toLowerCase()]; if (!a) return;
-  const b = document.querySelector('[data-act="' + a + '"]'); if (b && !b.disabled) { e.preventDefault(); b.click(); }
+  const b = document.querySelector('[data-act="' + a + '"]'); if (b && !b.disabled && !b.classList.contains('off')) { e.preventDefault(); b.click(); }
   if (e.key === 'Escape') { mode = null; tradeOpen = false; renderGame(view); }
 });
 $('bmenu').addEventListener('click', () => view && menuSheet(view));
@@ -809,7 +828,7 @@ function autoSheets(v) {
   if (v.phase === 'over') { if (overShown !== v.code + v.seq) { overShown = v.code + v.seq; overSheet(v); } return; }
   if (v.phase !== 'play') { if (['discard', 'steal', 'harvest', 'marketday'].includes(sheetKind)) closeSheet(); return; }
   if (T.sub === 'discard' && T.discard && T.discard[me] != null) { discardSheet(v); return; }
-  if (T.p === me && T.sub === 'steal') { stealSheet(v); return; }
+  if (T.p === me && T.sub === 'steal') { const wait = Math.max(diceBusyUntil - Date.now(), bannerBusy ? 600 : 0); if (wait > 0) { clearTimeout(autoSheets.t); autoSheets.t = setTimeout(() => view === v && autoSheets(v), wait + 50); } else stealSheet(v); return; }
   if (T.p === me && T.sub === 'harvest') { harvestSheet(v); return; }
   if (T.p === me && T.sub === 'marketday') { if (sheetKind !== 'marketday') marketSheet(v); return; }
   if (['discard', 'steal', 'harvest', 'marketday'].includes(sheetKind)) { closeSheet(); pickState = null; }
@@ -902,13 +921,16 @@ function floatText(at, text, cls) {
   el.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-90%) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-170%) scale(1)', opacity: 0 }], { duration: 1300, easing: 'ease-out' }).onfinish = () => el.remove();
 }
 const bannerQ = []; let bannerBusy = false;
+function curTurnKey() { const v = view; if (!v || !v.turn) return ''; return v.phase + ':' + (v.phase === 'setup' ? v.setup.i : v.turn.n); }
 function banner(html, cls, ms) {
   if (cls === 'turn' && bannerQ.some(b => b.cls === 'turn')) return;
-  bannerQ.push({ html, cls, ms: ms || 1700 }); if (bannerQ.length > 4) bannerQ.shift();
+  bannerQ.push({ html, cls, ms: Math.min(ms || 1500, 1800), key: curTurnKey() }); if (bannerQ.length > 3) bannerQ.shift();
   if (!bannerBusy) nextBanner();
 }
 function nextBanner() {
-  const b = bannerQ.shift(); if (!b) { bannerBusy = false; return; }
+  let b = bannerQ.shift();
+  while (b && b.key !== curTurnKey() && b.cls !== 'gold') b = bannerQ.shift();
+  if (!b) { bannerBusy = false; return; }
   bannerBusy = true;
   const wait = Math.max(0, diceBusyUntil - Date.now() - 500);
   setTimeout(() => {
@@ -925,11 +947,11 @@ let diceBusyUntil = 0;
 function diceRoll(v, d, done) {
   const bw = $('bw').getBoundingClientRect();
   const wrap = document.createElement('div'); wrap.className = 'dicefx';
-  wrap.style.left = (bw.left + bw.width / 2) + 'px'; wrap.style.top = (bw.top + bw.height * .45) + 'px';
-  wrap.innerHTML = '<div class="die3">' + dieSVG(1, 64) + '</div><div class="die3">' + dieSVG(1, 64) + '</div>';
+  wrap.style.left = (bw.left + bw.width / 2) + 'px'; wrap.style.top = (bw.top + Math.min(110, bw.height * .2)) + 'px';
+  wrap.innerHTML = '<div class="die3">' + dieSVG(1, 52) + '</div><div class="die3">' + dieSVG(1, 52) + '</div>';
   FXL.appendChild(wrap);
   const dice = wrap.querySelectorAll('.die3');
-  let n = 0; const iv = setInterval(() => { dice.forEach(el => { el.innerHTML = dieSVG(1 + Math.floor(Math.random() * 6), 64); }); if (++n > 8) clearInterval(iv); }, 70);
+  let n = 0; const iv = setInterval(() => { dice.forEach(el => { el.innerHTML = dieSVG(1 + Math.floor(Math.random() * 6), 52); }); if (++n > 8) clearInterval(iv); }, 70);
   dice.forEach((el, i) => el.animate([
     { transform: 'translate(' + (i ? 160 : 120) + 'px,170px) rotate(' + (i ? 300 : -260) + 'deg) scale(.5)', opacity: 0 },
     { transform: 'translate(' + (i ? 40 : -40) + 'px,-30px) rotate(' + (i ? 90 : -120) + 'deg) scale(1.15)', opacity: 1, offset: .45 },
@@ -940,16 +962,16 @@ function diceRoll(v, d, done) {
   diceBusyUntil = Date.now() + 1500;
   setTimeout(() => {
     clearInterval(iv);
-    dice[0].innerHTML = dieSVG(d[0], 64); dice[1].innerHTML = dieSVG(d[1], 64);
+    dice[0].innerHTML = dieSVG(d[0], 52); dice[1].innerHTML = dieSVG(d[1], 52);
     const sum = d[0] + d[1];
     const tot = document.createElement('div'); tot.className = 'dicetot' + (sum === 7 ? ' seven' : ''); tot.textContent = sum; wrap.appendChild(tot);
     tot.animate([{ transform: 'translate(-50%,0) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,0) scale(1.3)', opacity: 1, offset: .5 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1 }], { duration: 350, fill: 'forwards' });
     if (done) done();
-    setTimeout(() => wrap.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.9)' }], { duration: 350, fill: 'forwards' }).onfinish = () => wrap.remove(), 900);
+    setTimeout(() => wrap.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.8)' }], { duration: 300, fill: 'forwards' }).onfinish = () => wrap.remove(), 650);
   }, 760);
 }
 
-let glowUntil = 0, glowNum = null, freshPieces = {}, babAnimUntil = 0;
+let glowUntil = 0, glowNum = null, freshPieces = {}, babAnimUntil = 0, handHold = null;
 function runFx(prev, v) {
   if (!prev || !v || v.phase === 'lobby' || prev.code !== v.code || !prev.board || !v.board) return;
   if (prev.phase === 'lobby') return;
@@ -967,10 +989,12 @@ function runFx(prev, v) {
       setTimeout(() => { glowUntil = 0; if (view && view.board) renderBoard(view); }, 2650);
       if (!gains.length) { floatText(elCenter($('bw')) || { x: innerWidth / 2, y: innerHeight / 2 }, 'No harvest this time', 'dim'); return; }
       let mine = {};
+      const mineAll = gains.filter(g => g.p === me);
+      if (mineAll.length && prev.players[me] && prev.players[me].res) { handHold = Object.assign({}, view.players[me].res); mineAll.forEach(g => { handHold[g.k] -= g.n; }); renderHand(view); setTimeout(() => { handHold = null; if (view) renderHand(view); }, 3500); }
       gains.forEach((g, gi) => {
         for (let j = 0; j < g.n; j++) {
           const from = hexScreen(view, g.h), to = playerSpot(view, g.p, g.k), delay = 150 + gi * 110 + j * 90;
-          flyCard(from, to, g.k, { delay, done: () => { SND.play(g.k === 'gold' ? 'coin' : 'card'); if (g.p === me) bump(document.querySelector('.hand [data-rc="' + g.k + '"]')); else bump(document.querySelectorAll('#players .pl')[g.p]); } });
+          flyCard(from, to, g.k, { delay, done: () => { SND.play(g.k === 'gold' ? 'coin' : 'card'); if (g.p === me) { if (handHold) { handHold[g.k]++; renderHand(view); } bump(document.querySelector('.hand [data-rc="' + g.k + '"]')); } else bump(document.querySelectorAll('#players .pl .vpb')[g.p] && document.querySelectorAll('#players .pl .ava')[g.p]); } });
         }
         if (g.p === me) mine[g.k] = (mine[g.k] || 0) + g.n;
       });
@@ -1004,10 +1028,11 @@ function runFx(prev, v) {
   const turnMine = (v.phase === 'play' && T.p === me) || (v.phase === 'setup' && v.setup.order[v.setup.i] === me);
   const prevKey = prev.phase + (prev.phase === 'setup' ? prev.setup.i : PT.n), key = v.phase + (v.phase === 'setup' ? v.setup.i : T.n);
   if (key !== prevKey && v.phase !== 'over') {
-    if (turnMine) { SND.play('chime'); if (v.phase === 'play' || prev.phase === 'lobby') banner('<div><b>Your turn</b><span>' + (v.phase === 'play' ? 'Tap the dice to roll' : 'Place your pieces') + '</span></div>', 'turn', 1300); }
+    if (prev.phase === 'setup' && v.phase === 'play') banner('<div><b>Let the game begin!</b><span>' + esc(v.players[T.p].name) + ' rolls first</span></div>', 'turn', 1500);
+    else if (turnMine) { SND.play('chime'); if (v.phase === 'play') banner('<div><b>Your turn</b><span>Tap the dice to roll</span></div>', 'turn', 1100); }
     else if (v.phase === 'play') SND.play('blip');
   }
-  if (prev.phase === 'setup' && v.phase === 'play') banner('<div><b>Let the game begin!</b><span>' + esc(v.players[T.p].name) + ' rolls first</span></div>', 'turn', 1800);
+  if (prev.phase === 'setup' && v.phase === 'play' && false) banner('<div><b>Let the game begin!</b><span>' + esc(v.players[T.p].name) + ' rolls first</span></div>', 'turn', 1800);
   // awards
   const aw = (a, b, name, icon) => { if (a !== b && a != null) { SND.play('fanfare'); banner('<div><b>' + icon + ' ' + name + '</b><span>' + esc(v.players[a].name) + ' takes +2 points</span></div>', 'gold', 2200); } };
   if (v.awards && prev.awards) { aw(v.awards.route, prev.awards.route, 'Longest Trade Route', '🛤️'); aw(v.awards.rangers, prev.awards.rangers, 'Strongest Rangers', '🛡️'); }
@@ -1023,6 +1048,8 @@ function runFx(prev, v) {
   if (T.sub === 'discard' && PT.sub !== 'discard') SND.play('bad');
   // season / market news at a new round
   if (v.season && v.round !== prev.round && v.season !== 'normal') setTimeout(() => banner('<div><b>🌦️ ' + E.SEASONS[v.season].name + '</b><span>' + E.SEASONS[v.season].text + '</span></div>', 'card', 2400), 1500);
+  // someone is close to winning
+  v.players.forEach((p, i) => { const q = prev.players[i]; const th = v.settings.vpToWin - 2; if (q && p.vp >= th && q.vp < th && v.phase === 'play') { SND.play('bad'); banner('<div><b>' + (i === me ? 'You are' : esc(p.name) + ' is') + ' ' + (v.settings.vpToWin - p.vp) + ' from victory!</b><span>' + (i === me ? 'Everyone will be gunning for you' : 'Time to slow them down') + '</span></div>', 'bad', 2000); } });
   // game over
   if (v.phase === 'over' && prev.phase !== 'over') { SND.play('fanfare'); confetti(); }
 }
