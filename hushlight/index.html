@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1030">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Hushlight</title>
+<meta name="description" content="Hushlight: a silent co-op card game for phones. Everyone holds numbered paper lanterns and must release them into the night sky in rising order without saying a word.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#0b1030;--night2:#1c2160;--deep:#070a22;--amber:#ffb547;--ember:#ff7a2f;--moon:#f4eed6;--mist:#a9b0e0;--bad:#ff5b6b;--ok:#7be0b4}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--moon);font:16px/1.45 Fredoka,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:999px;padding:10px 20px;background:#ffffff1a}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button.main{background:linear-gradient(180deg,var(--amber),var(--ember));color:#2a1200;font-weight:700;font-size:18px;box-shadow:0 6px 24px #ff7a2f55}
+button:disabled{opacity:.4;cursor:default}
+input{font:inherit;font-size:18px;color:var(--moon);background:#ffffff14;border:2px solid #ffffff2a;border-radius:14px;padding:12px 14px;width:100%}
+input::placeholder{color:#a9b0e099}
+.app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ background:radial-gradient(120% 70% at 50% 0%,var(--night2),var(--night) 55%,var(--deep))}
+#stars{position:absolute;inset:0;pointer-events:none;opacity:.8}
+.screen{position:relative;flex:1;display:none;flex-direction:column;min-height:0}
+.screen.on{display:flex}
+.pad{padding:18px;max-width:560px;width:100%;margin:0 auto}
+.scrolly{overflow-y:auto;-webkit-overflow-scrolling:touch}
+h1{font-size:46px;line-height:1.05;margin:8px 0 2px;font-weight:700;letter-spacing:.5px}
+h2{font-size:24px;margin:20px 0 8px}
+.sub{color:var(--mist);margin:0 0 18px}
+.hero{display:flex;justify-content:center;gap:6px;margin:18px 0 8px;height:150px;align-items:flex-end}
+.hero svg{animation:bob 4s ease-in-out infinite}
+.hero svg:nth-child(2){animation-delay:-1.3s}.hero svg:nth-child(3){animation-delay:-2.6s}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.stack{display:grid;gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.or{display:flex;align-items:center;gap:10px;color:var(--mist);margin:14px 0}.or::before,.or::after{content:"";flex:1;height:1px;background:#ffffff22}
+.code{font-size:56px;font-weight:700;letter-spacing:10px;color:var(--amber);text-align:center;margin:4px 0}
+.small{font-size:14px;color:var(--mist)}
+.plist{display:grid;gap:8px;margin:10px 0}
+.pl{display:flex;align-items:center;gap:10px;background:#ffffff10;border-radius:14px;padding:10px 14px}
+.pl b{flex:1;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ok)}.dot.off{background:#666}
+.rules{background:#ffffff0c;border-radius:18px;padding:4px 18px 14px;margin-top:18px}
+.rules li{margin:6px 0}
+/* game */
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:15px}
+.top .night{font-weight:700;font-size:18px}
+.top .sp{flex:1}
+.icons{display:flex;gap:2px;align-items:center}
+.icons svg{width:22px;height:22px}
+.sky{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;overflow:hidden}
+.trail{position:absolute;top:6px;left:0;right:0;display:flex;justify-content:center;gap:4px;flex-wrap:wrap;padding:0 12px;opacity:.75}
+.trail span{font-size:13px;background:#ffb54722;color:var(--amber);border-radius:999px;padding:2px 8px}
+.big{position:relative;display:flex;flex-direction:column;align-items:center}
+.big .by{color:var(--mist);font-size:15px;margin-top:2px;min-height:22px}
+.rise{animation:rise .7s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes rise{from{transform:translateY(120px) scale(.6);opacity:0}}
+.empty{color:var(--mist);text-align:center;padding:0 30px}
+.msg{min-height:44px;text-align:center;padding:4px 18px;font-size:15px;color:var(--moon)}
+.msg.bad{color:var(--bad)}
+.others{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:6px 10px}
+.op{background:#ffffff12;border-radius:14px;padding:6px 12px;text-align:center;font-size:14px;min-width:84px}
+.op b{display:block;font-weight:600;font-size:15px}
+.op .n{color:var(--amber)}
+.op.me{outline:2px solid #ffb54766}
+.op .st{font-size:12px;color:var(--ok);min-height:16px}
+.op.gone{opacity:.45}
+.ctrl{display:flex;gap:10px;justify-content:center;padding:6px 12px}
+.ctrl button{font-size:15px;padding:8px 16px}
+.ctrl button.on{background:#7be0b433;outline:2px solid var(--ok)}
+.hand{display:flex;align-items:flex-end;gap:6px;padding:8px 12px 14px;overflow-x:auto;min-height:150px;justify-content:center}
+.hand .rest{display:flex;gap:4px;align-items:flex-end;overflow-x:auto}
+.lowest{position:relative;border:0;background:none;padding:0;border-radius:24px;touch-action:none}
+.lowest .ring{position:absolute;inset:-6px;border-radius:28px;border:4px solid transparent}
+.lowest.hold .ring{border-color:var(--amber);animation:fill .5s linear forwards}
+@keyframes fill{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
+.lowest:disabled{opacity:1}
+.hint{text-align:center;font-size:13px;color:var(--mist);padding-bottom:4px;min-height:20px}
+.overlay{position:absolute;inset:0;background:#070a22e6;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:5;backdrop-filter:blur(3px)}
+.overlay.on{display:flex}
+#ovReady{bottom:190px;background:#070a22cc}
+.overlay h2{font-size:32px;margin:6px 0}
+.overlay p{max-width:420px;color:var(--mist)}
+.settle{width:180px;height:180px;border-radius:50%;font-size:22px;font-weight:700;margin:16px 0;background:#ffffff14;border:3px solid #ffffff33}
+.settle.on{background:radial-gradient(circle,#ffb54755,#ff7a2f22);border-color:var(--amber);box-shadow:0 0 50px #ffb54766}
+.burnt{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.burnt span{background:#ff5b6b22;color:#ffb3ba;border-radius:999px;padding:3px 10px;font-size:14px}
+.flash{position:absolute;inset:0;pointer-events:none;background:#ff5b6b;opacity:0;z-index:4}
+.flash.go{animation:fl .8s}
+@keyframes fl{20%{opacity:.35}}
+.net{position:absolute;top:calc(env(safe-area-inset-top) + 4px);left:50%;transform:translateX(-50%);background:#ff5b6bdd;color:#fff;padding:4px 14px;border-radius:999px;font-size:13px;z-index:9;display:none}
+.net.on{display:block}
+.toast{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 20px);left:50%;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:14px;font-size:15px;z-index:10;display:none;max-width:90%;text-align:center}
+.toast.on{display:block}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-height:640px){.hand{min-height:120px}.hero{height:110px}}
+</style>
+</head>
+<body>
+<div class="app">
+ <canvas id="stars"></canvas>
+ <div class="net" id="net">Reconnecting…</div>
+
+ <section class="screen scrolly on" id="home">
+  <div class="pad">
+   <div class="hero" id="hero"></div>
+   <h1>Hushlight</h1>
+   <p class="sub">A silent game for 2 to 4 people in the same room. Release your lanterns into the sky in rising order, without a word.</p>
+   <div class="stack">
+    <input id="name" maxlength="14" placeholder="Your name" autocomplete="nickname">
+    <button class="main" id="create">Start a new room</button>
+    <div class="or">or join a friend</div>
+    <div class="row" style="flex-wrap:nowrap"><input id="joincode" maxlength="4" placeholder="Room code" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button id="join" style="flex:none">Join</button></div>
+    <button id="resume" style="display:none"></button>
+   </div>
+   <div class="rules" id="rules"></div>
+  </div>
+ </section>
+
+ <section class="screen scrolly" id="lobby">
+  <div class="pad">
+   <p class="small" style="text-align:center;margin-top:20px">Room code</p>
+   <div class="code" id="lcode">····</div>
+   <p class="small" style="text-align:center">Everyone opens this same page and types the code.</p>
+   <div class="row" style="justify-content:center"><button id="copylink">Copy invite link</button></div>
+   <h2>Players</h2>
+   <div class="plist" id="lplayers"></div>
+   <button class="main" id="startbtn" style="width:100%">Start the night</button>
+   <p class="small" id="lwait" style="text-align:center"></p>
+   <div class="rules" id="rules2"></div>
+   <div class="row" style="justify-content:center;margin:16px 0"><button id="leave">Leave room</button></div>
+  </div>
+ </section>
+
+ <section class="screen" id="game">
+  <div class="top">
+   <span class="night" id="gnight">Night 1</span><span class="small" id="gof"></span>
+   <span class="sp"></span>
+   <span class="icons" id="gflames" title="Flames"></span>
+   <span class="icons" id="ggusts" title="Gusts"></span>
+  </div>
+  <div class="sky">
+   <div class="trail" id="trail"></div>
+   <div class="big" id="bigwrap"></div>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="others" id="others"></div>
+  <div class="ctrl"><button id="hushbtn">✋ Hush</button><button id="gustbtn">Gust</button></div>
+  <div class="hint" id="hint"></div>
+  <div class="hand" id="hand"></div>
+
+  <div class="overlay" id="ovReady">
+   <h2 id="rTitle">Night 1</h2>
+   <p id="rText">Put the phone down, breathe, look around. Tap when you are settled.</p>
+   <button class="settle" id="settle">Settled</button>
+   <p id="rWho"></p>
+  </div>
+  <div class="overlay" id="ovBetween">
+   <h2 id="bTitle">Night cleared</h2>
+   <p id="bText"></p>
+   <button class="main" id="nextbtn">Next night</button>
+  </div>
+  <div class="overlay" id="ovEnd">
+   <h2 id="eTitle"></h2>
+   <p id="eText"></p>
+   <div class="burnt" id="eBurnt"></div>
+   <button class="main" id="againbtn">Back to the lobby</button>
+   <button id="quitbtn" style="margin-top:10px">Leave room</button>
+  </div>
+  <div class="flash" id="flash"></div>
+ </section>
+ <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="game.js"></script>
+<script>
+{
+const PREFIX = 'hushlight-v1-';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('hush.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('hush.' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('hush.' + k); } catch (e) {} }
+};
+const pid = store.get('pid') || (() => { const p = Math.random().toString(36).slice(2, 10); store.set('pid', p); return p; })();
+
+/* ---------- drawing ---------- */
+function lantern(n, w, opts) {
+  opts = opts || {};
+  const h = Math.round(w * 1.35), dim = opts.dim, burnt = opts.burnt;
+  const body = burnt ? '#5a2a31' : dim ? '#8a5a2a' : 'url(#lg' + w + ')';
+  const fs = n >= 100 ? 0.34 : 0.42;
+  return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 100 135" aria-label="Lantern ' + n + '">' +
+    '<defs><radialGradient id="lg' + w + '" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#fff2c4"/><stop offset=".45" stop-color="#ffb547"/><stop offset="1" stop-color="#e0541f"/></radialGradient>' +
+    '<filter id="gl' + w + '" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>' +
+    (dim || burnt ? '' : '<ellipse cx="50" cy="68" rx="46" ry="52" fill="#ff9a3c" opacity=".45" filter="url(#gl' + w + ')"/>') +
+    '<rect x="34" y="6" width="32" height="10" rx="3" fill="#3b1d10"/>' +
+    '<path d="M50 16C18 16 8 44 8 68s10 52 42 52 42-28 42-52-10-52-42-52z" fill="' + body + '"/>' +
+    '<path d="M50 16c-14 0-20 26-20 52s6 52 20 52M50 16c14 0 20 26 20 52s-6 52-20 52" fill="none" stroke="#a8401a" stroke-opacity=".35" stroke-width="2"/>' +
+    '<rect x="36" y="118" width="28" height="9" rx="3" fill="#3b1d10"/>' +
+    '<text x="50" y="82" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="' + Math.round(100 * fs) + '" fill="' + (burnt ? '#ffb3ba' : '#3a1405') + '">' + n + '</text></svg>';
+}
+const flameIcon = on => '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3-1-3 0-6 1-9z" fill="' + (on ? '#ffb547' : '#ffffff22') + '"/></svg>';
+const gustIcon = on => '<svg viewBox="0 0 24 24" fill="none" stroke="' + (on ? '#b8e6ff' : '#ffffff22') + '" stroke-width="2.2" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h6"/></svg>';
+
+$('hero').innerHTML = lantern(12, 70) + lantern(47, 96) + lantern(83, 70);
+const RULES = '<h2>How to play</h2><ol>' +
+ '<li>Each night, everyone gets the same number of lanterns, numbered 1 to 100. Night 1 is one each, night 2 is two each, and so on.</li>' +
+ '<li>Together you release every lantern into the sky, lowest number first. You cannot talk, signal, or show your phone. Just feel the timing.</li>' +
+ '<li>To release, press and hold your lowest lantern until the ring fills.</li>' +
+ '<li>If a lantern goes up while someone still held a lower one, you lose a flame and those lower lanterns burn up. Lose your last flame and the game ends.</li>' +
+ '<li>Anyone can tap <b>Hush</b> to pause. Everyone settles again before play goes on.</li>' +
+ '<li>A <b>Gust</b> needs every player to tap it. Then each of you lets go of your lowest lantern, shown to all, at no cost.</li>' +
+ '<li>Start with 3 flames and 1 gust. Clearing nights 3, 6 and 9 earns a gust; nights 4 and 8 earn a flame (max 5 flames, 3 gusts).</li>' +
+ '<li>Win by clearing the last night: 12 nights for 2 players, 10 for 3, 8 for 4.</li></ol>';
+$('rules').innerHTML = RULES; $('rules2').innerHTML = RULES;
+
+// starfield
+(() => {
+  const c = $('stars'), x = c.getContext('2d');
+  function draw() { const d = devicePixelRatio || 1; c.width = innerWidth * d; c.height = innerHeight * d; x.scale(d, d);
+    let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 140; i++) { x.globalAlpha = .2 + r() * .7; x.fillStyle = '#f4eed6'; x.beginPath(); x.arc(r() * innerWidth, r() * innerHeight * .8, r() * 1.4 + .2, 0, 7); x.fill(); } }
+  draw(); addEventListener('resize', draw);
+})();
+
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+let toastT;
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3200); }
+function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+
+/* ---------- network ---------- */
+let role = null, peer = null, conn = null, hostState = null, conns = new Map(), view = null, lastMsg = 0, code = null;
+
+function send(a) {
+  a.pid = pid;
+  if (role === 'host') hostAct(a);
+  else if (conn && conn.open) conn.send(a);
+  else toast('Not connected yet. One moment…');
+}
+
+function newCode() { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; return Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join(''); }
+function netBanner(on, t) { $('net').textContent = t || 'Reconnecting…'; $('net').classList.toggle('on', on); }
+
+function startHost(resume) {
+  role = 'host';
+  if (resume) { hostState = resume; code = resume.code; }
+  else { code = newCode(); hostState = Hush.newState(code); hostState.hostPid = pid; Hush.apply(hostState, { t: 'join', pid, name: myName() }); }
+  store.set('room', { code, host: true });
+  saveHost();
+  openHostPeer(0);
+  render(Hush.viewFor(hostState, pid));
+}
+function openHostPeer(tries) {
+  if (peer) try { peer.destroy(); } catch (e) {}
+  netBanner(true, 'Opening room…');
+  peer = new Peer(PREFIX + code, { debug: 0 });
+  peer.on('open', () => netBanner(false));
+  peer.on('connection', c => {
+    c.on('data', d => {
+      if (!d || typeof d !== 'object') return;
+      if (d.t === 'hello') { c.pidKey = String(d.pid); conns.set(c.pidKey, c); const err = Hush.apply(hostState, { t: 'join', pid: c.pidKey, name: d.name }); if (err) { c.send({ t: 'err', text: err, fatal: true }); return; } broadcast(); return; }
+      if (!c.pidKey) return;
+      hostAct(Object.assign({}, d, { pid: c.pidKey }), c);
+    });
+    c.on('close', () => { if (c.pidKey && conns.get(c.pidKey) === c) { conns.delete(c.pidKey); Hush.apply(hostState, { t: 'online', pid: c.pidKey, v: false }); broadcast(); } });
+  });
+  peer.on('disconnected', () => { setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1000); });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') {
+      if (hostState.phase === 'lobby' && hostState.players.length <= 1 && tries === 0) { code = newCode(); hostState.code = code; store.set('room', { code, host: true }); saveHost(); render(Hush.viewFor(hostState, pid)); return openHostPeer(0); }
+      if (tries < 8) return setTimeout(() => openHostPeer(tries + 1), 2500);
+      netBanner(true, 'Room code busy. Start a new room.');
+    } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
+      netBanner(true, 'Connection lost. Retrying…'); setTimeout(() => openHostPeer(tries + 1), 3000);
+    }
+  });
+}
+function hostAct(a, c) {
+  if (a.t === 'leave' && a.pid === pid) return;
+  const err = Hush.apply(hostState, a);
+  if (err) { if (c) c.send({ t: 'err', text: err }); else toast(err); }
+  saveHost(); broadcast();
+}
+function saveHost() { store.set('hostState', hostState); }
+function broadcast() {
+  conns.forEach((c, k) => { if (c.open) c.send({ t: 'state', s: Hush.viewFor(hostState, k) }); });
+  render(Hush.viewFor(hostState, pid));
+}
+setInterval(() => { if (role === 'host') conns.forEach(c => c.open && c.send({ t: 'ping' })); }, 3000);
+
+function startClient(c) {
+  role = 'client'; code = c;
+  store.set('room', { code, host: false });
+  location.hash = code;
+  netBanner(true, 'Finding room ' + code + '…');
+  if (!peer || peer.destroyed) {
+    peer = new Peer({ debug: 0 });
+    peer.on('open', connectToHost);
+    peer.on('disconnected', () => setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1000));
+    peer.on('error', e => {
+      if (e.type === 'peer-unavailable') { netBanner(true, 'Room ' + code + ' not found yet. Retrying…'); setTimeout(connectToHost, 2500); }
+      else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { netBanner(true, 'Connection lost. Retrying…'); setTimeout(() => { if (peer.disconnected) try { peer.reconnect(); } catch (x) {} connectToHost(); }, 3000); }
+    });
+  } else if (peer.open) connectToHost();
+}
+let connecting = false;
+function connectToHost() {
+  if (role !== 'client' || !peer || !peer.open || connecting) return;
+  if (conn && conn.open) return;
+  connecting = true; setTimeout(() => connecting = false, 4000);
+  const c = peer.connect(PREFIX + code, { reliable: true });
+  c.on('open', () => { connecting = false; conn = c; lastMsg = Date.now(); netBanner(false); c.send({ t: 'hello', pid, name: myName() }); });
+  c.on('data', d => {
+    lastMsg = Date.now();
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'state') render(d.s);
+    else if (d.t === 'err') { toast(d.text); if (d.fatal) { leaveRoom(); } }
+  });
+  c.on('close', () => { if (conn === c) { conn = null; if (role === 'client') { netBanner(true); setTimeout(connectToHost, 1500); } } });
+}
+setInterval(() => {
+  if (role !== 'client') return;
+  if (conn && conn.open && Date.now() - lastMsg > 10000) { try { conn.close(); } catch (e) {} conn = null; }
+  if (!conn) { netBanner(true); if (peer && peer.disconnected) try { peer.reconnect(); } catch (e) {} connectToHost(); }
+}, 4000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (role === 'client') { if (peer && peer.disconnected) try { peer.reconnect(); } catch (e) {} connectToHost(); }
+  if (role === 'host' && peer && peer.disconnected) try { peer.reconnect(); } catch (e) {}
+});
+
+function leaveRoom() {
+  if (role === 'client') try { conn && conn.open && conn.send({ t: 'leave', pid }); } catch (e) {}
+  role = null; view = null; hostState = null; conns = new Map(); store.del('room'); store.del('hostState');
+  try { conn && conn.close(); } catch (e) {} conn = null;
+  try { peer && peer.destroy(); } catch (e) {} peer = null;
+  netBanner(false); history.replaceState(null, '', location.pathname + location.search); show('home'); homeSetup();
+}
+
+/* ---------- UI ---------- */
+function myName() { return ($('name').value.trim() || store.get('name', '') || 'Player').slice(0, 14); }
+$('name').value = store.get('name', '');
+$('name').addEventListener('change', () => store.set('name', $('name').value.trim()));
+function needName() { if (!$('name').value.trim()) { $('name').focus(); toast('Add your name first'); return true; } store.set('name', $('name').value.trim()); return false; }
+$('create').addEventListener('click', () => { if (needName()) return; startHost(null); });
+$('join').addEventListener('click', () => {
+  if (needName()) return;
+  const c = $('joincode').value.trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(c)) { toast('Room codes are 4 letters'); return; }
+  startClient(c);
+});
+$('joincode').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
+$('resume').addEventListener('click', () => {
+  const r = store.get('room');
+  if (!r) return;
+  if (r.host) { const hs = store.get('hostState'); if (hs) startHost(hs); else leaveRoom(); }
+  else startClient(r.code);
+});
+function homeSetup() {
+  const r = store.get('room');
+  const fromHash = (location.hash || '').slice(1).toUpperCase();
+  if (/^[A-Z]{4}$/.test(fromHash)) $('joincode').value = fromHash;
+  $('resume').style.display = r ? '' : 'none';
+  if (r) $('resume').textContent = 'Rejoin room ' + r.code + (r.host ? ' (you host it)' : '');
+}
+homeSetup();
+
+$('copylink').addEventListener('click', async () => {
+  const url = location.href.split('#')[0] + '#' + code;
+  try { await navigator.clipboard.writeText(url); toast('Invite link copied'); } catch (e) { toast(url); }
+});
+$('startbtn').addEventListener('click', () => send({ t: 'start' }));
+$('leave').addEventListener('click', leaveRoom);
+$('settle').addEventListener('click', () => { const me = view && view.players.find(p => p.pid === pid); send({ t: 'ready', v: !(me && me.ready) }); });
+$('hushbtn').addEventListener('click', () => send({ t: 'hush' }));
+$('gustbtn').addEventListener('click', () => { const me = view && view.players.find(p => p.pid === pid); send({ t: 'gust', v: !(me && me.gust) }); });
+$('nextbtn').addEventListener('click', () => send({ t: 'next' }));
+$('againbtn').addEventListener('click', () => send({ t: 'again' }));
+$('quitbtn').addEventListener('click', leaveRoom);
+
+// press and hold to release
+let holdT = null;
+$('hand').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.lowest'); if (!b || !view || view.phase !== 'play') return;
+  e.preventDefault(); b.classList.add('hold');
+  try { b.setPointerCapture(e.pointerId); } catch (x) {}
+  holdT = setTimeout(() => { holdT = null; b.classList.remove('hold'); buzz(30); send({ t: 'play', n: Number(b.dataset.n) }); }, 500);
+});
+const cancelHold = () => { if (holdT) { clearTimeout(holdT); holdT = null; } document.querySelectorAll('.lowest.hold').forEach(b => b.classList.remove('hold')); };
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('hand').addEventListener(t, cancelHold));
+$('hand').addEventListener('contextmenu', e => e.preventDefault());
+
+let lastEventId = 0, lastPileLen = -1;
+function render(v) {
+  const prev = view; view = v; code = v.code;
+  if (v.phase === 'lobby') { show('lobby'); renderLobby(v); }
+  else { show('game'); renderGame(v, prev); }
+  const ev = v.event;
+  if (ev && ev.id !== lastEventId) {
+    const fresh = lastEventId !== 0; lastEventId = ev.id;
+    if (fresh) {
+      if (ev.type === 'miss' || ev.type === 'over') { buzz([80, 60, 80]); const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+      else if (ev.type === 'go' || ev.type === 'deal') buzz(20);
+    }
+  }
+}
+function renderLobby(v) {
+  $('lcode').textContent = v.code;
+  $('lplayers').innerHTML = v.players.map(p => '<div class="pl"><span class="dot' + (p.online ? '' : ' off') + '"></span><b>' + esc(p.name) + (p.pid === pid ? ' (you)' : '') + '</b>' + (p.pid === v.hostPid ? '<span class="small">host</span>' : '') + '</div>').join('');
+  const host = v.hostPid === pid, n = v.players.length;
+  $('startbtn').style.display = host ? '' : 'none';
+  $('startbtn').disabled = n < 2;
+  $('lwait').textContent = host ? (n < 2 ? 'Waiting for at least one more player…' : n + ' players. ' + Hush.NIGHTS[n] + ' nights to clear.') : 'Waiting for the host to start…';
+}
+function renderGame(v, prev) {
+  const me = v.players.find(p => p.pid === pid) || { hand: [] };
+  const hand = me.hand || [];
+  $('gnight').textContent = 'Night ' + v.night; $('gof').textContent = 'of ' + v.maxNight;
+  $('gflames').innerHTML = Array.from({ length: Math.max(v.flames, 3) }, (_, i) => flameIcon(i < v.flames)).join('');
+  $('ggusts').innerHTML = Array.from({ length: Math.max(v.gusts, 1) }, (_, i) => gustIcon(i < v.gusts)).join('');
+  // sky
+  const top = v.pile[v.pile.length - 1];
+  $('trail').innerHTML = v.pile.slice(0, -1).slice(-12).map(c => '<span>' + c.n + '</span>').join('');
+  if (v.pile.length !== lastPileLen) {
+    lastPileLen = v.pile.length;
+    if (top) { const by = v.players.find(p => p.pid === top.by); $('bigwrap').innerHTML = '<div class="rise">' + lantern(top.n, Math.min(150, innerHeight * 0.2 | 0)) + '</div><div class="by">' + esc(by ? by.name : '') + '</div>'; }
+    else $('bigwrap').innerHTML = '<p class="empty">The sky is empty. The lowest lantern in the room goes first.</p>';
+  }
+  const ev = v.event;
+  $('msg').textContent = ev ? ev.text : '';
+  $('msg').classList.toggle('bad', !!ev && (ev.type === 'miss' || ev.type === 'over'));
+  // others
+  $('others').innerHTML = v.players.map(p => {
+    const st = v.phase === 'ready' ? (p.ready ? 'settled' : '…') : p.gust ? 'wants a gust' : !p.online ? 'offline' : '';
+    return '<div class="op' + (p.pid === pid ? ' me' : '') + (p.online ? '' : ' gone') + '"><b>' + esc(p.name) + '</b><span class="n">' + p.count + ' left</span><div class="st">' + esc(st) + '</div></div>';
+  }).join('');
+  const playing = v.phase === 'play';
+  $('hushbtn').disabled = !playing;
+  const votes = v.players.filter(p => p.gust).length, need = v.players.filter(p => p.count > 0).length;
+  $('gustbtn').innerHTML = gustIcon(true).replace('<svg', '<svg width="18" height="18" style="vertical-align:-3px"') + ' Gust' + (votes ? ' ' + votes + '/' + need : '');
+  $('gustbtn').disabled = !playing || v.gusts <= 0 || !hand.length;
+  $('gustbtn').classList.toggle('on', !!me.gust);
+  // hand
+  if (hand.length) {
+    const w = Math.min(120, innerWidth * 0.3 | 0), sw = hand.length > 8 ? 34 : 46;
+    $('hand').innerHTML = '<button class="lowest" data-n="' + hand[0] + '" aria-label="Hold to release lantern ' + hand[0] + '"><span class="ring"></span>' + lantern(hand[0], w, { dim: !playing }) + '</button>' +
+      (hand.length > 1 ? '<div class="rest">' + hand.slice(1).map(n => lantern(n, sw, { dim: true })).join('') + '</div>' : '');
+  } else $('hand').innerHTML = '<p class="empty">Your hands are empty. Watch the sky.</p>';
+  $('hint').textContent = playing && hand.length ? 'Press and hold your lantern to release it' : '';
+  // overlays
+  $('ovReady').classList.toggle('on', v.phase === 'ready');
+  if (v.phase === 'ready') {
+    $('rTitle').textContent = ev && ev.type === 'hush' ? 'Hush' : 'Night ' + v.night;
+    $('rText').textContent = ev && ev.type === 'hush' ? ev.text : 'You each hold ' + v.night + ' lantern' + (v.night > 1 ? 's' : '') + '. Look at your hand, look up, breathe. Tap when you are settled.';
+    $('settle').classList.toggle('on', !!me.ready); $('settle').textContent = me.ready ? 'Settled ✓' : 'Settled?';
+    const waiting = v.players.filter(p => !p.ready).map(p => p.name);
+    $('rWho').textContent = waiting.length ? 'Waiting on ' + waiting.join(', ') : '';
+  }
+  $('ovBetween').classList.toggle('on', v.phase === 'between');
+  if (v.phase === 'between') {
+    $('bTitle').textContent = 'Night ' + v.night + ' cleared';
+    $('bText').textContent = (v.reward === 'flame' ? 'The sky gave you a flame. ' : v.reward === 'gust' ? 'The wind gave you a gust. ' : '') + 'Next is night ' + (v.night + 1) + ' of ' + v.maxNight + ': ' + (v.night + 1) + ' lanterns each. Anyone can start it.';
+  }
+  const end = v.phase === 'over' || v.phase === 'won';
+  $('ovEnd').classList.toggle('on', end);
+  if (end) {
+    $('eTitle').textContent = v.phase === 'won' ? 'The whole sky is lit' : 'The last flame went out';
+    $('eText').textContent = v.phase === 'won' ? 'You cleared all ' + v.maxNight + ' nights together, without a word.' : (ev ? ev.text : '') + ' You reached night ' + v.night + ' of ' + v.maxNight + '.';
+    const lost = v.phase === 'over' && ev && ev.lost ? ev.lost : [];
+    $('eBurnt').innerHTML = lost.map(l => '<span>' + l.n + '</span>').join('');
+  }
+}
+
+// auto-resume after a reload mid-game
+if (store.get('room')) $('resume').click();
+}
+</script>
+</body>
+</html>
