@@ -129,7 +129,7 @@ setInterval(() => {
     if (err) { if (s.phase === 'play' && s.turn.p === i && !s.turn.sub && s.turn.rolled) E.apply(s, { t: 'end', pid: pl.pid }); else E.timeout(s); }
     saveHost(); broadcast();
     // give people time to watch what the computer player just did
-    botWaitUntil = Date.now() + (m.t === 'roll' ? 1600 : m.t === 'moveBaboon' || m.t === 'steal' ? 1300 : m.t === 'build' || m.t === 'play' ? 700 : 150);
+    botWaitUntil = Date.now() + (m.t === 'roll' ? 2300 : m.t === 'end' ? 900 : m.t === 'moveBaboon' || m.t === 'steal' ? 1300 : m.t === 'build' || m.t === 'play' ? 700 : 150);
     return; // one move per tick so humans can follow along
   }
 }, 500);
@@ -392,8 +392,8 @@ function renderBoard(v) {
         : svgRes(p.kind, 0, 1, 12) + '<text y="11" font-family="Fredoka" font-weight="700" font-size="9" text-anchor="middle" fill="#2a1a0a">2:1</text>') + '</g>';
   });
   // footpaths
-  const fresh = k => freshPieces[k] && Date.now() - freshPieces[k] < 650;
-  Object.keys(v.paths || {}).forEach(eid => { const e = t.edges[eid]; const pc = pathPiece(t.vertices[e.v[0]], t.vertices[e.v[1]], colorHex(v.players[v.paths[eid]].color)); h += fresh('e' + eid) ? '<g class="drop">' + pc + '</g>' : pc; });
+  const fresh = k => { const f = freshPieces[k]; if (!f) return null; if (Date.now() < f) return 'wait'; if (freshDrawn[k] === f) return null; freshDrawn[k] = f; return 'drop'; };
+  Object.keys(v.paths || {}).forEach(eid => { const e = t.edges[eid]; const pc = pathPiece(t.vertices[e.v[0]], t.vertices[e.v[1]], colorHex(v.players[v.paths[eid]].color)); const fr = fresh('e' + eid); h += fr === 'wait' ? '' : fr ? '<g class="drop">' + pc + '</g>' : pc; });
   const anyT = tg.edges.length || tg.verts.length || tg.hexes.length;
   if (anyT) h += '<rect x="' + (vb.x - 2000) + '" y="' + (vb.y - 2000) + '" width="' + (vb.w + 4000) + '" height="' + (vb.h + 4000) + '" fill="#000" opacity=".28" pointer-events="none"/>';
   const myCol = v.me >= 0 && v.players[v.me] ? colorHex(v.players[v.me].color) : '#fff';
@@ -409,7 +409,7 @@ function renderBoard(v) {
   Object.keys(v.buildings || {}).sort((a, b) => t.vertices[a].y - t.vertices[b].y).forEach(vid => {
     const b = v.buildings[vid], p = t.vertices[vid], q = P(p.x, p.y);
     const pc = b.k === 'encl' ? enclosure(q[0], q[1], b.p, 1.15) : rondavel(q[0], q[1], b.p, 1.2);
-    h += fresh('v' + vid) ? '<g class="drop">' + pc + '</g>' : pc;
+    const fr = fresh('v' + vid); h += fr === 'wait' ? '' : fr ? '<g class="drop">' + pc + '</g>' : pc;
   });
   // baboons
   if (v.board.baboon != null && v.board.baboon >= 0 && babAnimUntil < Date.now()) {
@@ -544,6 +544,7 @@ function renderGame(v) {
       '<div class="stats"><span title="Resource cards"><i class="mini"></i>' + p.nres + '</span><span title="Indaba cards"><i class="mini dev"></i>' + p.ncards + '</span><span title="Rangers played">🛡️' + (p.played ? p.played.ranger : 0) + '</span><span title="Longest footpath run">🛤️' + (p.route || 0) + '</span>' + (v.settings.mod_safari ? '<span title="Animals spotted">📸' + (p.animals || []).length + '</span>' : '') + aw + '</div></div>' +
       '<div class="vpb">' + p.vp + '<small>PTS</small></div></div>';
   }).join('');
+  if (innerWidth < 900) { const c = document.querySelector('#players .pl.cur'); const tk = v.phase + (v.turn && v.turn.p) + (v.turn && v.turn.n); if (c && window.__scTurn !== tk) { window.__scTurn = tk; const box = $('players'); box.scrollTo({ left: c.offsetLeft - (box.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' }); } }
   renderHand(v);
   renderPanel(v);
   renderActions(v);
@@ -661,7 +662,7 @@ function renderActions(v) {
   const col = my ? colorHex(my.color) : '#888';
   const why = (cost, legal, left, label) => !myTurn ? 'Wait for your turn' : !T.rolled ? 'Roll the dice first' : cost && !can(cost) ? 'You need ' + RES.filter(k => (cost[k] || 0) > my.res[k]).map(k => ((cost[k] || 0) - my.res[k]) + ' more ' + RI[k].name).join(', ') : legal === 0 ? 'No spot to build a ' + label + ' yet' : left === 0 ? 'No ' + label + 's left' : '';
   const btn = (id, inner, title, ok, extra, reason) => '<button class="ab ' + (extra || '') + (ok ? ' can' : ' off') + (mode === id ? ' sel' : '') + '" data-act="' + id + '" title="' + title + '"' + (ok ? '' : ' data-why="' + esc(reason || '') + '"') + '>' + inner + '</button>';
-  const dice = T.dice ? dieSVG(T.dice[0], 26) + dieSVG(T.dice[1], 26) : dieSVG(0, 26) + dieSVG(0, 26);
+  const dice = T.dice && T.rolled ? dieSVG(T.dice[0], 26) + dieSVG(T.dice[1], 26) : dieSVG(0, 26) + dieSVG(0, 26);
   if (v.phase === 'over') { $('actions').innerHTML = '<button class="btn pri" data-act="scores">🏆 Final scores</button>' + (v.isHost ? '<button class="btn grn" data-act="newgame">🔁 New game</button>' : ''); return; }
   let h = '';
   h += btn('trade', '<span style="font-size:24px">🤝</span><span class="ttl">Trade</span>', 'Trade with players or the bank', myTurn && T.rolled, tradeOpen ? 'sel' : '', why());
@@ -671,7 +672,7 @@ function renderActions(v) {
   h += btn('encl', pieceIcon('encl', col) + '<span class="ttl">Enclosure</span>' + costDots(E.COST.encl, my && my.res), 'Great Enclosure (2 pts): 2 maize, 3 gold', myTurn && T.rolled && can(E.COST.encl) && L.encl.length && used.encl < lim.encl, '', why(E.COST.encl, L.encl.length, used && lim.encl - used.encl, 'Great Enclosure'));
   if (v.settings.mod_falls && v.bridge == null && myTurn && T.rolled && can(E.COST.bridge)) h += btn('bridge', '<span style="font-size:22px">🌉</span><span class="ttl">Bridge</span>' + costDots(E.COST.bridge, my && my.res), 'Falls Bridge (2 pts)', true);
   const rollable = myTurn && !T.rolled;
-  h += '<button class="ab dicebtn' + (rollable ? ' go' : '') + '" data-act="roll" title="Roll the dice"' + (rollable ? '' : ' disabled style="opacity:1"') + '><span class="dd">' + dice + '</span><span class="ttl">' + (rollable ? 'ROLL' : T.dice ? 'Rolled ' + (T.dice[0] + T.dice[1]) : 'Dice') + '</span></button>';
+  h += '<button class="ab dicebtn' + (rollable ? ' go' : '') + '" data-act="roll" title="Roll the dice"' + (rollable ? '' : ' disabled style="opacity:1"') + '><span class="dd">' + dice + '</span><span class="ttl">' + (rollable ? 'ROLL' : T.dice && T.rolled ? 'Rolled ' + (T.dice[0] + T.dice[1]) : 'Dice') + '</span></button>';
   h += btn('end', '<span style="font-size:22px">⏭️</span><span class="ttl">End turn</span>', 'End your turn', myTurn && T.rolled, myTurn && T.rolled ? 'end' : '', why());
   $('actions').innerHTML = h;
 }
@@ -894,6 +895,7 @@ function svgScreen(x, y) {
   const p = svg.createSVGPoint(); p.x = x; p.y = y; const r = p.matrixTransform(m); return { x: r.x, y: r.y };
 }
 function hexScreen(v, hi) { const h = v.board.hexes[hi], c = E.hexCenter(h.q, h.r), q = P(c.x, c.y); return svgScreen(q[0], q[1]); }
+function vertScreen(v, vid) { try { const t = E.topology(v.board.hexes); const q = P(t.vertices[vid].x, t.vertices[vid].y); return svgScreen(q[0], q[1] - 30); } catch (e) { return null; } }
 function elCenter(el) { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
 function playerSpot(v, i, k) {
   if (i === v.me && k) { const c = elCenter(document.querySelector('.hand [data-rc="' + k + '"]')); if (c) return c; }
@@ -907,12 +909,14 @@ function flyCard(from, to, k, opts) {
   if (opts.html) el.innerHTML = opts.html;
   FXL.appendChild(el);
   const midx = (from.x + to.x) / 2, midy = Math.min(from.y, to.y) - 70 - Math.random() * 40;
+  const W = 24, H = 34;
   const a = el.animate([
-    { transform: 'translate(' + (from.x - 18) + 'px,' + (from.y - 26) + 'px) scale(.3) rotate(-20deg)', opacity: 0 },
-    { transform: 'translate(' + (from.x - 18) + 'px,' + (from.y - 26) + 'px) scale(1.15) rotate(-8deg)', opacity: 1, offset: .18 },
-    { transform: 'translate(' + (midx - 18) + 'px,' + (midy - 26) + 'px) scale(1) rotate(6deg)', opacity: 1, offset: .55 },
-    { transform: 'translate(' + (to.x - 18) + 'px,' + (to.y - 26) + 'px) scale(.55) rotate(0deg)', opacity: .9 }
-  ], { duration: opts.dur || 900, delay: opts.delay || 0, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both' });
+    { transform: 'translate(' + (from.x - W) + 'px,' + (from.y - H) + 'px) scale(.3) rotate(-20deg)', opacity: 0 },
+    { transform: 'translate(' + (from.x - W) + 'px,' + (from.y - H - 10) + 'px) scale(1.1) rotate(-6deg)', opacity: 1, offset: .15 },
+    { transform: 'translate(' + (from.x - W) + 'px,' + (from.y - H - 14) + 'px) scale(1.05) rotate(-4deg)', opacity: 1, offset: .3 },
+    { transform: 'translate(' + (midx - W) + 'px,' + (midy - H) + 'px) scale(1) rotate(6deg)', opacity: 1, offset: .62 },
+    { transform: 'translate(' + (to.x - W) + 'px,' + (to.y - H) + 'px) scale(.9) rotate(0deg)', opacity: 1 }
+  ], { duration: opts.dur || 1000, delay: opts.delay || 0, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both' });
   a.onfinish = () => { el.remove(); if (opts.done) opts.done(); };
 }
 function floatText(at, text, cls) {
@@ -938,39 +942,56 @@ function nextBanner() {
     el.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.06)', opacity: 1, offset: .15 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-50%) scale(.95)', opacity: 0 }], { duration: b.ms, easing: 'ease-out' }).onfinish = () => { el.remove(); nextBanner(); };
   }, b.cls === 'raid' ? 0 : wait);
 }
-function bump(el) { if (el) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'ease-out' }); }
+function bump(el) { if (!el) return; el.animate([{ transform: 'translateY(0) scale(1)', boxShadow: '0 0 0 0 #ffd84a00' }, { transform: 'translateY(-10px) scale(1.12)', boxShadow: '0 0 0 4px #ffd84acc', offset: .45 }, { transform: 'translateY(0) scale(1)', boxShadow: '0 0 0 0 #ffd84a00' }], { duration: 300, easing: 'cubic-bezier(.3,1.6,.5,1)' }); }
 function shakeEl(el) { if (el) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 380 }); }
+function puff(at) { for (let i = 0; i < 8; i++) { const el = document.createElement('div'); el.className = 'puff'; el.style.left = at.x + 'px'; el.style.top = (at.y + 18) + 'px'; FXL.appendChild(el); const ang = i / 8 * Math.PI * 2; el.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: .9 }, { transform: 'translate(calc(-50% + ' + Math.cos(ang) * 34 + 'px),calc(-50% + ' + Math.sin(ang) * 14 + 'px)) scale(1.3)', opacity: 0 }], { duration: 500, easing: 'ease-out' }).onfinish = () => el.remove(); } }
+function dimBoard(ms) { const el = document.createElement('div'); el.className = 'dimfx'; const r = $('bw').getBoundingClientRect(); Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); FXL.appendChild(el); el.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: ms }).onfinish = () => el.remove(); }
 function flash(color) { const el = document.createElement('div'); el.className = 'flash'; el.style.boxShadow = 'inset 0 0 140px 30px ' + color; FXL.appendChild(el); el.animate([{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 0 }], { duration: 1100 }).onfinish = () => el.remove(); }
 
 // big tumbling dice in the middle of the board
 let diceBusyUntil = 0;
 function diceRoll(v, d, done) {
-  const bw = $('bw').getBoundingClientRect();
+  const bw = $('bw').getBoundingClientRect(), small = innerWidth < 900, sz = small ? 64 : 84;
+  const cx = bw.left + bw.width / 2, cy = bw.top + bw.height * .45;
+  const btn = elCenter(document.querySelector('[data-act="roll"]')) || { x: cx + 160, y: cy + 220 };
   const wrap = document.createElement('div'); wrap.className = 'dicefx';
-  wrap.style.left = (bw.left + bw.width / 2) + 'px'; wrap.style.top = (bw.top + Math.min(110, bw.height * .2)) + 'px';
-  wrap.innerHTML = '<div class="die3">' + dieSVG(1, 52) + '</div><div class="die3">' + dieSVG(1, 52) + '</div>';
+  wrap.style.left = cx + 'px'; wrap.style.top = cy + 'px';
+  wrap.innerHTML = '<div class="die3">' + dieSVG(1, sz) + '</div><div class="die3">' + dieSVG(1, sz) + '</div>';
   FXL.appendChild(wrap);
-  const dice = wrap.querySelectorAll('.die3');
-  let n = 0; const iv = setInterval(() => { dice.forEach(el => { el.innerHTML = dieSVG(1 + Math.floor(Math.random() * 6), 52); }); if (++n > 8) clearInterval(iv); }, 70);
+  const dice = wrap.querySelectorAll('.die3'), gap = sz * .62, h = sz / 2;
+  let n = 0; const iv = setInterval(() => { dice.forEach(el => { el.innerHTML = dieSVG(1 + Math.floor(Math.random() * 6), sz); }); if (++n > 5) clearInterval(iv); }, 90);
+  const sx = btn.x - cx, sy = btn.y - cy;
   dice.forEach((el, i) => el.animate([
-    { transform: 'translate(' + (i ? 160 : 120) + 'px,170px) rotate(' + (i ? 300 : -260) + 'deg) scale(.5)', opacity: 0 },
-    { transform: 'translate(' + (i ? 40 : -40) + 'px,-30px) rotate(' + (i ? 90 : -120) + 'deg) scale(1.15)', opacity: 1, offset: .45 },
-    { transform: 'translate(' + (i ? 42 : -42) + 'px,8px) rotate(' + (i ? 8 : -6) + 'deg) scale(.95)', offset: .75 },
-    { transform: 'translate(' + (i ? 42 : -42) + 'px,0) rotate(0deg) scale(1)', opacity: 1 }
-  ], { duration: 720, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'forwards' }));
+    { transform: 'translate(' + (sx - h + (i ? 14 : -14)) + 'px,' + (sy - h) + 'px) rotate(' + (i ? 320 : -280) + 'deg) scale(.35)', opacity: 0 },
+    { transform: 'translate(' + ((i ? gap : -gap) - h) + 'px,' + (-h) + 'px) rotate(' + (i ? 14 : -10) + 'deg) scale(1.08)', opacity: 1, offset: .55 },
+    { transform: 'translate(' + ((i ? gap : -gap) - h) + 'px,' + (-h - 14) + 'px) rotate(' + (i ? 4 : -3) + 'deg) scale(1.02)', offset: .7 },
+    { transform: 'translate(' + ((i ? gap : -gap) - h) + 'px,' + (-h) + 'px) rotate(0deg) scale(1)', offset: .85 },
+    { transform: 'translate(' + ((i ? gap : -gap) - h) + 'px,' + (-h) + 'px) rotate(0deg) scale(1)', opacity: 1 }
+  ], { duration: 900, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }));
   SND.play('dice');
-  diceBusyUntil = Date.now() + 1500;
+  diceBusyUntil = Date.now() + 1800;
   setTimeout(() => {
     clearInterval(iv);
-    dice[0].innerHTML = dieSVG(d[0], 52); dice[1].innerHTML = dieSVG(d[1], 52);
+    dice[0].innerHTML = dieSVG(d[0], sz); dice[1].innerHTML = dieSVG(d[1], sz);
     const sum = d[0] + d[1];
-    const tot = document.createElement('div'); tot.className = 'dicetot' + (sum === 7 ? ' seven' : ''); tot.textContent = sum; wrap.appendChild(tot);
-    tot.animate([{ transform: 'translate(-50%,0) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,0) scale(1.3)', opacity: 1, offset: .5 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1 }], { duration: 350, fill: 'forwards' });
+    if (sum === 7) wrap.classList.add('seven');
+  }, 500);
+  setTimeout(() => {
+    const sum = d[0] + d[1];
+    SND.play('build');
+    $('board').animate([{ transform: 'translateY(0)' }, { transform: 'translateY(4px)' }, { transform: 'translateY(-2px)' }, { transform: 'translateY(0)' }], { duration: 180 });
+    const tot = document.createElement('div'); tot.className = 'dicetot' + (sum === 7 ? ' seven' : ''); tot.textContent = sum; tot.style.top = (h + 10) + 'px'; wrap.appendChild(tot);
+    tot.animate([{ transform: 'translate(-50%,0) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,0) scale(1.3)', opacity: 1, offset: .5 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'forwards' });
     if (done) done();
-    setTimeout(() => wrap.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.8)' }], { duration: 300, fill: 'forwards' }).onfinish = () => wrap.remove(), 650);
-  }, 760);
+    setTimeout(() => {
+      dice.forEach(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }));
+      tot.animate([{ transform: 'translate(-50%,0) scale(1)', opacity: 1 }, { transform: 'translate(calc(-50% + ' + sx + 'px),' + (sy - h - 10) + 'px) scale(.4)', opacity: .2 }], { duration: 320, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).onfinish = () => wrap.remove();
+    }, 1100);
+  }, 770);
 }
 
+function skipFx() { return store.get('nofx') === true || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+const freshDrawn = {};
 let glowUntil = 0, glowNum = null, freshPieces = {}, babAnimUntil = 0, handHold = null;
 function runFx(prev, v) {
   if (!prev || !v || v.phase === 'lobby' || prev.code !== v.code || !prev.board || !v.board) return;
@@ -981,19 +1002,19 @@ function runFx(prev, v) {
     const d = T.dice, sum = d[0] + d[1], gains = (T.gains || []).slice();
     diceRoll(v, d, () => {
       if (sum === 7) {
-        flash('#c21d1d'); SND.play('baboon');
+        flash('#c21d1d'); SND.play('baboon'); dimBoard(700);
         banner('<img src="' + ART + 'token-baboon.webp" alt=""><div><b>Baboons raid!</b><span>Rolled a 7</span></div>', 'raid', 1800);
         return;
       }
-      glowNum = sum; glowUntil = Date.now() + 2600; if (view && view.board) renderBoard(view);
-      setTimeout(() => { glowUntil = 0; if (view && view.board) renderBoard(view); }, 2650);
+      glowNum = sum; glowUntil = Date.now() + 1300; if (view && view.board) renderBoard(view);
+      setTimeout(() => { glowUntil = 0; if (view && view.board) renderBoard(view); }, 1350);
       if (!gains.length) { floatText(elCenter($('bw')) || { x: innerWidth / 2, y: innerHeight / 2 }, 'No harvest this time', 'dim'); return; }
       let mine = {};
       const mineAll = gains.filter(g => g.p === me);
       if (mineAll.length && prev.players[me] && prev.players[me].res) { handHold = Object.assign({}, view.players[me].res); mineAll.forEach(g => { handHold[g.k] -= g.n; }); renderHand(view); setTimeout(() => { handHold = null; if (view) renderHand(view); }, 3500); }
       gains.forEach((g, gi) => {
         for (let j = 0; j < g.n; j++) {
-          const from = hexScreen(view, g.h), to = playerSpot(view, g.p, g.k), delay = 150 + gi * 110 + j * 90;
+          const from = hexScreen(view, g.h), to = playerSpot(view, g.p, g.k), delay = 100 + (gi * 2 + j) * 120;
           flyCard(from, to, g.k, { delay, done: () => { SND.play(g.k === 'gold' ? 'coin' : 'card'); if (g.p === me) { if (handHold) { handHold[g.k]++; renderHand(view); } bump(document.querySelector('.hand [data-rc="' + g.k + '"]')); } else bump(document.querySelectorAll('#players .pl .vpb')[g.p] && document.querySelectorAll('#players .pl .ava')[g.p]); } });
         }
         if (g.p === me) mine[g.k] = (mine[g.k] || 0) + g.n;
@@ -1004,26 +1025,29 @@ function runFx(prev, v) {
   // baboons on the move
   if (v.board.baboon !== prev.board.baboon && prev.board.baboon >= 0) {
     const a = hexScreen(prev, prev.board.baboon), b = hexScreen(v, v.board.baboon);
-    babAnimUntil = Date.now() + 900;
+    babAnimUntil = Date.now() + 1050;
     const el = document.createElement('div'); el.className = 'babfly'; el.innerHTML = '<img src="' + ART + 'token-baboon.webp" alt="">'; FXL.appendChild(el);
     const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 110;
-    el.animate([{ transform: 'translate(' + (a.x - 24) + 'px,' + (a.y - 24) + 'px) scale(1)' }, { transform: 'translate(' + (mx - 24) + 'px,' + (my - 24) + 'px) scale(1.5) rotate(-12deg)', offset: .5 }, { transform: 'translate(' + (b.x - 24) + 'px,' + (b.y - 24) + 'px) scale(1)' }], { duration: 850, easing: 'ease-in-out' }).onfinish = () => { el.remove(); babAnimUntil = 0; if (view && view.board) renderBoard(view); SND.play('build'); };
+    el.animate([{ transform: 'translate(' + (a.x - 32) + 'px,' + (a.y - 32) + 'px) rotate(0) scale(1)' }, { transform: 'translate(' + (a.x - 32) + 'px,' + (a.y - 32) + 'px) rotate(-8deg) scale(1)', offset: .08 }, { transform: 'translate(' + (a.x - 32) + 'px,' + (a.y - 32) + 'px) rotate(8deg) scale(1)', offset: .16 }, { transform: 'translate(' + (mx - 32) + 'px,' + (my - 32) + 'px) scale(1.45) rotate(-12deg)', offset: .55 }, { transform: 'translate(' + (b.x - 32) + 'px,' + (b.y - 32) + 'px) scale(1.1,.8)', offset: .88 }, { transform: 'translate(' + (b.x - 32) + 'px,' + (b.y - 34) + 'px) scale(.95,1.1)', offset: .95 }, { transform: 'translate(' + (b.x - 32) + 'px,' + (b.y - 32) + 'px) scale(1)' }], { duration: 1000, easing: 'ease-in-out' }).onfinish = () => { el.remove(); babAnimUntil = 0; if (view && view.board) renderBoard(view); SND.play('build'); puff(b); };
     SND.play('baboon');
     setTimeout(() => { if (view && view.board) renderBoard(view); }, 10);
   }
   // steals
   const ls = T.lastSteal;
   if (ls && (!PT.lastSteal || PT.lastSteal.i !== ls.i)) {
+    if (ls.from === me && ls.k && view.players[me].res) { handHold = Object.assign({}, view.players[me].res); handHold[ls.k]++; renderHand(view); }
     setTimeout(() => {
       const from = playerSpot(view, ls.from, ls.from === me ? ls.k : null), to = playerSpot(view, ls.by, ls.by === me ? ls.k : null);
-      flyCard(from, to, ls.k, { back: !ls.k, dur: 1000, done: () => SND.play('card') });
+      if (ls.from === me) { handHold = null; renderHand(view); }
+      flyCard(from, to, ls.k, { back: !ls.k, dur: 1000, done: () => { SND.play('card'); if (ls.by === me) bump(document.querySelector('.hand [data-rc="' + ls.k + '"]')); } });
       if (ls.from === me) { SND.play('bad'); shakeEl($('hand')); banner('<div><b>' + esc(view.players[ls.by].name) + ' stole your ' + RI[ls.k].name + '!</b></div>', 'bad', 1600); }
       else if (ls.by === me) banner('<div><b>You stole ' + ic(ls.k) + ' ' + RI[ls.k].name + '</b><span>from ' + esc(view.players[ls.from].name) + '</span></div>', 'good', 1500);
-    }, 900);
+    }, Math.max(350, babAnimUntil - Date.now() + 300));
   }
   // new pieces drop in
-  Object.keys(v.buildings || {}).forEach(k => { const a = v.buildings[k], b = (prev.buildings || {})[k]; if (!b || b.k !== a.k) { freshPieces['v' + k] = Date.now(); SND.play('build'); if (a.k === 'encl') setTimeout(() => SND.play('chime'), 200); } });
-  Object.keys(v.paths || {}).forEach(k => { if ((prev.paths || {})[k] == null) { freshPieces['e' + k] = Date.now(); SND.play('build'); } });
+  const payBank = (p, cost) => { if (v.phase !== 'play') return; const to = elCenter($('gbank')) || { x: 60, y: 30 }; let i = 0; RES.forEach(k => { for (let j = 0; j < (cost[k] || 0); j++) flyCard(playerSpot(v, p, p === me ? k : null), to, k, { dur: 600, delay: i++ * 60 }); }); };
+  Object.keys(v.buildings || {}).forEach(k => { const a = v.buildings[k], b = (prev.buildings || {})[k]; if (!b || b.k !== a.k) { freshPieces['v' + k] = Date.now() + (v.phase === 'play' ? 350 : 0); payBank(a.p, a.k === 'encl' ? E.COST.encl : E.COST.home); setTimeout(() => view && view.board && renderBoard(view), 370); setTimeout(() => { SND.play('build'); const q = vertScreen(v, k); if (q) floatText(q, '+1', 'gain'); }, v.phase === 'play' ? 700 : 300); if (a.k === 'encl') setTimeout(() => SND.play('chime'), 900); } });
+  Object.keys(v.paths || {}).forEach(k => { if ((prev.paths || {})[k] == null) { freshPieces['e' + k] = Date.now(); if (!(T.sub === 'nhimbe' || PT.sub === 'nhimbe')) payBank(v.paths[k], E.COST.path); SND.play('build'); } });
   // turn changes
   const turnMine = (v.phase === 'play' && T.p === me) || (v.phase === 'setup' && v.setup.order[v.setup.i] === me);
   const prevKey = prev.phase + (prev.phase === 'setup' ? prev.setup.i : PT.n), key = v.phase + (v.phase === 'setup' ? v.setup.i : T.n);
@@ -1032,7 +1056,6 @@ function runFx(prev, v) {
     else if (turnMine) { SND.play('chime'); if (v.phase === 'play') banner('<div><b>Your turn</b><span>Tap the dice to roll</span></div>', 'turn', 1100); }
     else if (v.phase === 'play') SND.play('blip');
   }
-  if (prev.phase === 'setup' && v.phase === 'play' && false) banner('<div><b>Let the game begin!</b><span>' + esc(v.players[T.p].name) + ' rolls first</span></div>', 'turn', 1800);
   // awards
   const aw = (a, b, name, icon) => { if (a !== b && a != null) { SND.play('fanfare'); banner('<div><b>' + icon + ' ' + name + '</b><span>' + esc(v.players[a].name) + ' takes +2 points</span></div>', 'gold', 2200); } };
   if (v.awards && prev.awards) { aw(v.awards.route, prev.awards.route, 'Longest Trade Route', '🛤️'); aw(v.awards.rangers, prev.awards.rangers, 'Strongest Rangers', '🛡️'); }
@@ -1062,12 +1085,18 @@ function confetti() {
 }
 
 /* ---------- render ---------- */
+let holdUntil = 0, holdT = null;
 function render(v) {
   const prev = view;
   view = v;
   if (v.me < 0 && v.phase !== 'lobby') { toast('You are not in this game.'); return; }
+  const newRoll = prev && prev.phase === 'play' && v.phase === 'play' && v.turn && v.turn.rollSeq && v.turn.rollSeq !== (prev.turn || {}).rollSeq && !skipFx();
   if (v.phase === 'lobby') { closeSheet(); renderLobby(v); }
-  else renderGame(v);
+  else if (newRoll || Date.now() < holdUntil) {
+    // keep the old hand, log and prompt on screen while the dice tumble, so nothing spoils the roll
+    if (newRoll) holdUntil = Date.now() + 820;
+    clearTimeout(holdT); holdT = setTimeout(() => { if (view && view.phase !== 'lobby') renderGame(view); }, Math.max(0, holdUntil - Date.now()));
+  } else renderGame(v);
   try { runFx(prev, v); } catch (e) { console.warn(e); }
 }
 })();

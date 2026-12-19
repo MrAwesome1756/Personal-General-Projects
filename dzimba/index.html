@@ -206,7 +206,7 @@ html,body{overflow:hidden;width:100%}
 
 /* effects */
 #fx{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
-.flycard{position:absolute;left:0;top:0;width:36px;height:52px;border-radius:6px;background:#d8c39a center/cover;border:2px solid #fff6e0;box-shadow:0 6px 14px #0008}
+.flycard{position:absolute;left:0;top:0;width:48px;height:68px;border-radius:8px;background:#d8c39a center/cover;border:2px solid #fff6e0;box-shadow:0 6px 14px #0008}
 .flycard.back{background:url(art/card-back.webp) center/cover,#7a2a14}
 .floattxt{position:absolute;font-family:Fredoka;font-weight:700;font-size:24px;color:#fff;text-shadow:0 2px 0 #0008,0 0 12px #000a;white-space:nowrap}
 .floattxt.gain{color:#ffe066;font-size:28px}
@@ -222,11 +222,11 @@ html,body{overflow:hidden;width:100%}
 .banner.turn b{font-size:30px;color:#ffd84a}
 .flash{position:absolute;inset:0}
 .dicefx{position:absolute;width:0;height:0}
-.die3{position:absolute;left:-32px;top:-32px;filter:drop-shadow(0 10px 10px #0009)}
+.die3{position:absolute;left:0;top:0;filter:drop-shadow(0 10px 10px #0009)}
 .dicetot{position:absolute;left:0;top:44px;font-family:Fredoka;font-weight:700;font-size:42px;color:#fff;background:#1b130ce0;border:3px solid #f0b400;border-radius:18px;padding:0 16px;text-shadow:0 2px 0 #000}
 .dicetot.seven{border-color:#e04646;color:#ffb3b3}
-.babfly{position:absolute;left:0;top:0;width:48px;height:48px}
-.babfly img{width:48px;height:48px;border-radius:50%;border:3px solid #c21d1d;box-shadow:0 8px 18px #000a;object-fit:cover}
+.babfly{position:absolute;left:0;top:0;width:64px;height:64px}
+.babfly img{width:64px;height:64px;border-radius:50%;border:3px solid #c21d1d;box-shadow:0 8px 18px #000a;object-fit:cover}
 .conf{position:absolute;top:0;width:9px;height:14px;border-radius:2px}
 @keyframes glowp{0%,100%{stroke-opacity:1;fill-opacity:.35}50%{stroke-opacity:.4;fill-opacity:.1}}
 .glowhex{animation:glowp .65s infinite}
@@ -255,9 +255,9 @@ html,body{overflow:hidden;width:100%}
 .htot{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;height:54px;border-radius:12px;background:#2a1d12;border:1px solid #6b4e2a;align-self:flex-end}
 .htot b{font-family:Fredoka;font-size:20px;line-height:1}
 .htot span{font-size:10px;color:var(--mut)}
-.htot.over{border-color:#e0503a;background:#3a1610;animation:pulse 1.4s ease-in-out infinite}
+.htot.over{border-color:#e0503a;background:#3a1610;animation:pulsered 1.4s ease-in-out infinite}
 .htot.over span{color:#ff9a86}
-@keyframes pulse{50%{box-shadow:0 0 0 4px #e0503a44}}
+@keyframes pulsered{50%{box-shadow:0 0 0 4px #e0503a44}}
 .ab.off{opacity:.5;filter:saturate(.5)}
 .ab.off:active{transform:none}
 .you{background:#f0c14b;color:#2a1a0a;font-size:9px;font-weight:700;padding:1px 5px;border-radius:6px;margin-left:4px;vertical-align:2px}
@@ -267,6 +267,13 @@ html,body{overflow:hidden;width:100%}
 @media(hover:hover){.ghost:hover .gp{opacity:.85}.ghost:hover .tgt{opacity:0}}
 @keyframes tgtp{50%{opacity:.55}}
 #bw:has(.panel:not(:empty)) .prompt{opacity:0;pointer-events:none}
+.dicefx.seven .die3 svg rect:last-of-type{fill:#ffd6d0}
+.dimfx{position:absolute;background:radial-gradient(#0000 20%,#000a);pointer-events:none}
+.puff{position:absolute;width:18px;height:18px;border-radius:50%;background:#e8d8b8;pointer-events:none}
+.ab,.btn{transition:transform .08s}
+.ab:not(.off):active,.btn:active{transform:translateY(2px) scale(.97)}
+.glowhex{animation:glowp .65s 2 ease-in-out}
+@media(max-width:899px){.ab .cost{display:none}.pl{min-width:100px}.pl .stats span:nth-child(n+3){display:none}}
 </style>
 </head>
 <body>
@@ -346,7 +353,7 @@ html,body{overflow:hidden;width:100%}
 <div class="sheet" id="sheet"><div class="box" id="sheetbox"></div></div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="engine.js?v=5"></script>
-<script src="ui.js?v=5"></script>
+<script src="engine.js?v=6"></script>
+<script src="ui.js?v=6"></script>
 </body>
 </html>
