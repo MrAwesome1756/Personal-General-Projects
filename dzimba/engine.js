@@ -396,7 +396,7 @@ function newRound(s) {
 }
 function produce(s, roll) {
   const t = topoOf(s);
-  const want = s.players.map(() => emptyRes());
+  const want = s.players.map(() => emptyRes()), flows = [];
   s.board.hexes.forEach((h, hi) => {
     if (h.n !== roll || hi === s.board.baboon || h.hidden) return;
     const res = E.TERRAIN[h.t].res; if (!res) return;
@@ -405,7 +405,7 @@ function produce(s, roll) {
     if (s.season === 'drought' && (res === 'maize' || res === 'cattle')) mult = 0;
     if (s.season === 'fire' && res === 'timber') mult = 0;
     if (s.season === 'goldrush' && res === 'gold') extra = 1;
-    t.hexV[hi].forEach(v => { const b = s.buildings[v]; if (b) want[b.p][res] += ((b.k === 'encl' ? 2 : 1) * mult) + (mult ? extra : 0); });
+    t.hexV[hi].forEach(v => { const b = s.buildings[v]; if (b) { const n = ((b.k === 'encl' ? 2 : 1) * mult) + (mult ? extra : 0); want[b.p][res] += n; if (n) flows.push({ p: b.p, h: hi, v: +v, k: res, n }); } });
   });
   const got = [];
   RES.forEach(k => {
@@ -417,7 +417,8 @@ function produce(s, roll) {
       else { want.forEach(w => { w[k] = 0; }); log(s, 'The bank ran out of ' + E.RES_INFO[k].name + ', so nobody gets any.'); }
     }
   });
-  want.forEach((w, i) => { RES.forEach(k => { s.players[i].res[k] += w[k]; }); if (total(w)) got.push(pname(s, i) + ' +' + fmtRes(w)); });
+  want.forEach((w, i) => { RES.forEach(k => { s.players[i].res[k] += w[k]; s.players[i].stats.got += w[k]; }); if (total(w)) got.push(pname(s, i) + ' +' + fmtRes(w)); });
+  s.turn.gains = flows.filter(f => want[f.p][f.k] > 0);
   if (got.length) log(s, got.join(' · '));
 }
 
@@ -479,7 +480,7 @@ function stealFrom(s, victim) {
   RES.forEach(k => { for (let i = 0; i < pl.res[k]; i++) bag.push(k); });
   if (!bag.length) return;
   const k = bag[ri(bag.length)];
-  pl.res[k]--; s.players[s.turn.p].res[k]++;
+  pl.res[k]--; s.players[s.turn.p].res[k]++; pl.stats.lost++; s.players[s.turn.p].stats.stolen++;
   log(s, '🐒 ' + pname(s, s.turn.p) + ' took a card from ' + pl.name + '.', s.turn.p);
   s.turn.lastSteal = { by: s.turn.p, from: victim, k, i: s.seq };
 }
@@ -592,10 +593,10 @@ function start(s, isHost) {
   if (s.players.length < 2) return 'You need at least 2 players.';
   s.board = E.makeBoard(s.settings);
   s.buildings = {}; s.paths = {}; s.awards = { route: null, rangers: null }; s.bridge = null;
-  s.deck = buildDeck(s); s.diceDeck = null; s.season = null; s.seasonDeck = null; s.market = null; s.round = 0; s.winner = null;
+  s.deck = buildDeck(s); s.diceDeck = null; s.rollHist = {}; s.season = null; s.seasonDeck = null; s.market = null; s.round = 0; s.winner = null;
   shuffle(s.players);
   s.players.forEach(pl => {
-    pl.res = emptyRes(); pl.cards = []; pl.played = { ranger: 0 }; pl.animals = []; pl.route = 0;
+    pl.res = emptyRes(); pl.cards = []; pl.played = { ranger: 0 }; pl.animals = []; pl.route = 0; pl.stats = { got: 0, stolen: 0, lost: 0, trades: 0 };
     const b = s.settings.startBonus === 'two' ? 2 : s.settings.startBonus === 'one' ? 1 : 0;
     RES.forEach(k => { pl.res[k] = b; });
   });
@@ -714,7 +715,8 @@ function playAct(s, me, a) {
     case 'roll': {
       if (T.rolled) return 'You already rolled.';
       T.offer = null;
-      const d = rollDice(s); T.dice = d; T.rolled = true; T.rollSeq = s.seq + 1;
+      const d = rollDice(s); T.dice = d; T.rolled = true; T.rollSeq = s.seq + 1; T.gains = [];
+      s.rollHist[d[0] + d[1]] = (s.rollHist[d[0] + d[1]] || 0) + 1;
       const sum = d[0] + d[1];
       log(s, '🎲 ' + pl.name + ' rolled ' + sum + '.', me);
       if (sum === 7) after7(s); else produce(s, sum);
@@ -805,6 +807,7 @@ function playAct(s, me, a) {
       const other = s.players[w];
       if (!E.canAfford(pl.res, o.give) || !E.canAfford(other.res, o.get)) { o.resp[w] = 'no'; return 'Someone no longer has the cards.'; }
       RES.forEach(k => { pl.res[k] += o.get[k] - o.give[k]; other.res[k] += o.give[k] - o.get[k]; });
+      pl.stats.trades++; other.stats.trades++;
       log(s, '🤝 ' + pl.name + ' traded ' + fmtRes(o.give) + ' to ' + other.name + ' for ' + fmtRes(o.get) + '.', me);
       T.offer = null; return null;
     }
@@ -953,6 +956,7 @@ E.viewFor = function (s, pid) {
   });
   if (v.turn && v.turn.lastSteal) { const ls = v.turn.lastSteal; if (ls.by !== me && ls.from !== me) delete ls.k; }
   if (v.board) v.board.hexes.forEach(h => { if (h.hidden) { h.t = 'hidden'; h.n = null; h.animal = null; } });
+  if (s.players.length && s.players[0].res) { v.bank = {}; RES.forEach(k => { v.bank[k] = bankCount(s, k); }); }
   return v;
 };
 
