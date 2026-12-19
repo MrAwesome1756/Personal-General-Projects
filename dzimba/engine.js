@@ -875,8 +875,10 @@ E.botMove = function (s, p) {
       const leader = E.publicVP(s, T.p) >= s.settings.vpToWin - 2;
       const helps = RES.some(k => o.give[k] && nd[k]);
       const hurts = RES.some(k => o.get[k] && pl.res[k] - o.get[k] < (tgt[k] || 0));
-      const generous = total(o.give) > total(o.get) && !hurts;
-      const ok = E.canAfford(pl.res, o.get) && !leader && ((helps && !hurts && total(o.give) >= total(o.get)) || generous);
+      const generous = total(o.give) > total(o.get) && (!hurts || total(o.give) >= 2 * total(o.get));
+      const spare = RES.every(k => !o.get[k] || pl.res[k] - o.get[k] >= 2);
+      const fair = total(o.give) >= total(o.get) && !hurts && spare && E.rand() < .5;
+      const ok = E.canAfford(pl.res, o.get) && !leader && ((helps && !hurts && total(o.give) >= total(o.get)) || generous || fair);
       return { t: 'respond', accept: ok };
     }
     return null;

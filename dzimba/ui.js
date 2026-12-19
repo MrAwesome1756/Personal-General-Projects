@@ -44,6 +44,7 @@ $('rulesHome').innerHTML = RULES;
 /* ---------- network (host holds the game; everyone else links to the host) ---------- */
 let role = null, peer = null, conn = null, hostState = null, conns = new Map(), view = null, lastMsg = 0, code = null;
 function send(a) {
+  if (a && a.t !== 'roll') handHold = null; // your own action always shows true counts
   a.pid = pid;
   if (role === 'host') hostAct(a);
   else if (conn && conn.open) conn.send(a);
@@ -409,7 +410,7 @@ function renderBoard(v) {
   Object.keys(v.buildings || {}).sort((a, b) => t.vertices[a].y - t.vertices[b].y).forEach(vid => {
     const b = v.buildings[vid], p = t.vertices[vid], q = P(p.x, p.y);
     const pc = b.k === 'encl' ? enclosure(q[0], q[1], b.p, 1.15) : rondavel(q[0], q[1], b.p, 1.2);
-    const fr = fresh('v' + vid); h += fr === 'wait' ? '' : fr ? '<g class="drop">' + pc + '</g>' : pc;
+    const fr = fresh('v' + vid); h += fr === 'wait' ? '' : '<g pointer-events="none"' + (fr ? ' class="drop"' : '') + '>' + pc + '</g>';
   });
   // baboons
   if (v.board.baboon != null && v.board.baboon >= 0 && babAnimUntil < Date.now()) {
@@ -476,10 +477,17 @@ function targets(v) {
     if (g.dataset.h != null) { send({ t: 'moveBaboon', h: +g.dataset.h }); return; }
     if (v.phase === 'setup') { if (g.dataset.v != null) send({ t: 'place', v: +g.dataset.v }); else send({ t: 'place', e: +g.dataset.e }); return; }
     if (v.turn.sub === 'nhimbe' && g.dataset.e != null) { send({ t: 'build', k: 'path', at: +g.dataset.e }); return; }
-    if (mode === 'path' && g.dataset.e != null) send({ t: 'build', k: 'path', at: +g.dataset.e });
-    else if (mode === 'home' && g.dataset.v != null) send({ t: 'build', k: 'home', at: +g.dataset.v });
-    else if (mode === 'encl' && g.dataset.v != null) send({ t: 'build', k: 'encl', at: +g.dataset.v });
-    mode = null;
+    const k = mode; mode = null;
+    if (k === 'path' && g.dataset.e != null) {
+      // keep footpath mode on while you can afford another one, so chains are one tap each
+      const my = v.players[v.me], left = my && my.res ? Object.assign({}, my.res) : null;
+      if (left) RES.forEach(r => { left[r] -= E.COST.path[r] || 0; });
+      if (left && E.canAfford(left, E.COST.path)) mode = 'path';
+      send({ t: 'build', k: 'path', at: +g.dataset.e });
+    }
+    else if (k === 'home' && g.dataset.v != null) send({ t: 'build', k: 'home', at: +g.dataset.v });
+    else if (k === 'encl' && g.dataset.v != null) send({ t: 'build', k: 'encl', at: +g.dataset.v });
+    if (view) renderGame(view);
   });
   function zoomBy(f) {
     if (!vb) return;
@@ -524,7 +532,7 @@ function renderGame(v) {
   if (!myTurn || !T.rolled || T.sub || T.offer) tradeOpen = false;
   const tk = v.phase + ':' + (T.n || 0) + ':' + T.p;
   if (tk !== lastTurnKey) { if (lastTurnKey && ((v.phase === 'play' && T.p === me) || (v.phase === 'setup' && v.setup.order[v.setup.i] === me))) buzz([60, 40, 60]); lastTurnKey = tk; }
-  $('gcode').textContent = 'Room ' + v.code + (v.phase === 'play' ? ' · Round ' + (v.round || 1) : v.phase === 'setup' ? ' · Setup' : '');
+  $('gcode').textContent = 'Room ' + v.code + (v.phase === 'play' ? ' · Round ' + (v.round || 1) + ' · first to ' + v.settings.vpToWin : v.phase === 'setup' ? ' · Setup' : '');
   $('gseason').style.display = v.season ? '' : 'none';
   if (v.season) $('gseason').textContent = '🌦️ ' + E.SEASONS[v.season].name;
   $('gseason').onclick = () => v.season && toast(E.SEASONS[v.season].text);
@@ -539,7 +547,7 @@ function renderGame(v) {
     const cur = (v.phase === 'play' && T.p === i) || (v.phase === 'setup' && v.setup.order[v.setup.i] === i);
     const col = colorHex(p.color);
     const aw = (v.awards && v.awards.route === i ? '<span class="aw" title="Longest Trade Route">🛤️+2</span>' : '') + (v.awards && v.awards.rangers === i ? '<span class="aw" title="Strongest Rangers">🛡️+2</span>' : '') + (v.bridge === i ? '<span class="aw" title="Falls Bridge">🌉+2</span>' : '');
-    return '<div class="pl' + (cur ? ' cur' : '') + (v.phase === 'over' ? (i === v.winner ? ' winner' : '') : p.vp >= v.settings.vpToWin - 2 ? ' danger' : '') + '"><div class="ava" style="background:linear-gradient(' + shade(col, .25) + ',' + shade(col, -.3) + ')">' + initials(p.name) + '</div>' +
+    return '<div class="pl' + (cur ? ' cur' : '') + (i === v.me ? ' mine' : '') + (v.phase === 'over' ? (i === v.winner ? ' winner' : '') : p.vp >= v.settings.vpToWin - 2 ? ' danger' : '') + '"><div class="ava" style="background:linear-gradient(' + shade(col, .25) + ',' + shade(col, -.3) + ')">' + initials(p.name) + '</div>' +
       '<div class="who"><div class="nm"><span class="' + (p.online === false && !p.bot ? 'off' : '') + '">' + esc(p.name) + '</span>' + (p.bot ? ' 🤖' : '') + (p.isMe ? ' <span class="mut small">(you)</span>' : '') + '</div>' +
       '<div class="stats"><span title="Resource cards"><i class="mini"></i>' + p.nres + '</span><span title="Indaba cards"><i class="mini dev"></i>' + p.ncards + '</span><span title="Rangers played">🛡️' + (p.played ? p.played.ranger : 0) + '</span><span title="Longest footpath run">🛤️' + (p.route || 0) + '</span>' + (v.settings.mod_safari ? '<span title="Animals spotted">📸' + (p.animals || []).length + '</span>' : '') + aw + '</div></div>' +
       '<div class="vpb">' + p.vp + '<small>PTS</small></div></div>';
@@ -568,6 +576,12 @@ function renderHand(v) {
   (my.cards || []).forEach(c => { groups[c.k] = (groups[c.k] || 0) + 1; });
   const ks = Object.keys(groups);
   if (ks.length) h += '<div class="handsep"></div>';
+  if (innerWidth < 900 && ks.length > 1) {
+    // on phones, one stacked Indaba card keeps the hand from scrolling; tap it to see them all
+    const any = ks.some(k => k !== 'landmark' && T.p === v.me && !T.cardPlayed && !T.sub && v.phase === 'play' && (k === 'ranger' || T.rolled) && my.cards.some(c => c.k === k && (v.settings.cardsSameTurn || c.t !== T.n)));
+    h += '<div class="rc dev stack' + (any ? ' playable' : '') + '" data-dev="all" title="Indaba cards"><div class="art" style="background-image:url(' + ART + 'card-indaba.webp)"></div><div class="fb" style="font-size:24px">📜</div><div class="lab">INDABA</div><div class="cnt">' + my.cards.length + '</div></div>';
+    $('hand').innerHTML = h; return;
+  }
   ks.forEach(k => {
     const ok = k !== 'landmark' && T.p === v.me && !T.cardPlayed && !T.sub && v.phase === 'play' && (k === 'ranger' || T.rolled) && my.cards.some(c => c.k === k && (v.settings.cardsSameTurn || c.t !== T.n));
     h += '<div class="rc dev' + (ok ? ' playable' : '') + '" data-dev="' + k + '" title="' + E.CARDS[k].name + '"><div class="fb">' + DEV_ICON[k] + '</div><div class="art" style="background-image:url(' + ART + 'card-indaba.webp);opacity:.35"></div><div class="fb" style="font-size:26px">' + DEV_ICON[k] + '</div><div class="lab">' + E.CARDS[k].name.split(' ')[0] + '</div><div class="cnt">' + groups[k] + '</div></div>';
@@ -598,7 +612,8 @@ function renderPanel(v) {
     const from = v.players[T.p];
     if (T.p === me) {
       el.innerHTML = '<h4>🤝 Your offer<button class="x" id="ocancel" title="Cancel">✕</button></h4><div class="row small mut">You give</div><div class="slots">' + slotCards(o.give, 'x') + '</div><div class="row small mut">You get</div><div class="slots">' + slotCards(o.get, 'x') + '</div>' +
-        '<div class="resp">' + v.players.map((p, i) => i === me ? '' : (o.resp[i] === 'yes' ? '<button class="btn grn" data-acc="' + i + '">✅ Trade with ' + esc(p.name) + '</button>' : '<span class="chip">' + esc(p.name) + ' ' + (o.resp[i] === 'no' ? '❌' : '⏳') + '</span>')).join('') + '</div>';
+        '<div class="resp">' + v.players.map((p, i) => i === me ? '' : (o.resp[i] === 'yes' ? '<button class="btn grn" data-acc="' + i + '">✅ Trade with ' + esc(p.name) + '</button>' : '<span class="chip">' + esc(p.name) + ' ' + (o.resp[i] === 'no' ? '❌' : '⏳') + '</span>')).join('') + '</div>' +
+        (v.players.every((p, i) => i === me || o.resp[i] === 'no') ? '<div class="nobit">Nobody bit. <button class="btn" id="ocancel">Try the bank instead</button></div>' : '');
     } else {
       const r = o.resp[me];
       el.innerHTML = '<h4>🤝 ' + esc(from.name) + ' wants to trade</h4><div class="row small mut">You get</div><div class="slots">' + slotCards(o.give, 'x') + '</div><div class="row small mut">You give</div><div class="slots">' + slotCards(o.get, 'x') + '</div>' +
@@ -680,7 +695,7 @@ $('actions').addEventListener('click', e => {
   const btn = e.target.closest('[data-act]'); if (!btn || btn.disabled || !view) return;
   if (btn.classList.contains('off')) { const w = btn.dataset.why; if (w) toast(w); shakeEl(btn); return; }
   const a = btn.dataset.act, v = view;
-  if (a === 'roll') send({ t: 'roll' });
+  if (a === 'roll') { document.querySelectorAll('#fx .banner.turn').forEach(b => b.remove()); send({ t: 'roll' }); }
   else if (a === 'end') { mode = null; tradeOpen = false; send({ t: 'end' }); }
   else if (a === 'path' || a === 'home' || a === 'encl') { mode = mode === a ? null : a; tradeOpen = false; renderGame(v); }
   else if (a === 'buy') send({ t: 'buyCard' });
