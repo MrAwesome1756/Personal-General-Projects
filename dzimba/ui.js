@@ -273,7 +273,8 @@ $('share').addEventListener('click', async () => {
 /* ---------- art & icons ---------- */
 const ART = 'art/';
 const COIN = '<span class="coin"></span>';
-const ic = k => '<img class="ri" src="' + ART + 'scard-' + k + '.webp" alt="' + RI[k].name + '" title="' + RI[k].name + '">';
+const RURL = {}, CURL = {}; RES.forEach(k => { RURL[k] = DZI.resURL(k); CURL[k] = DZI.resURL(k, true); });
+const ic = k => '<img class="ri" src="' + RURL[k] + '" alt=""' + RI[k].name + '" title="' + RI[k].name + '">';
 const EMO = { '🪵': 'timber', '🪨': 'stone', '🐄': 'cattle', '🌽': 'maize', '🪙': 'gold' };
 const iconize = html => html.replace(/🪵|🪨|🐄|🌽|🪙/gu, m => ic(EMO[m]));
 const fmtHTML = r => RES.filter(k => r[k]).map(k => r[k] + ' ' + ic(k)).join(' ') || 'nothing';
@@ -286,10 +287,10 @@ function shade(hex, f) {
 function svgCoin(x, y, r) {
   return '<g transform="translate(' + x + ',' + y + ')"><circle r="' + r + '" fill="url(#gcoin)" stroke="#8f5b00" stroke-width="' + (r * .14) + '"/><circle r="' + (r * .68) + '" fill="none" stroke="#fff2a8" stroke-opacity=".7" stroke-width="' + (r * .1) + '"/></g>';
 }
-function svgRes(k, x, y, size) { const r = size * .55; return '<image href="' + ART + 'scard-' + k + '.webp" x="' + (x - r) + '" y="' + (y - size * .35 - r) + '" width="' + 2 * r + '" height="' + 2 * r + '" clip-path="url(#portclip)" preserveAspectRatio="xMidYMid slice"/>'; }
+function svgRes(k, x, y, size) { return DZI.res(k, x, y - size * .35, size / 26); }
 
 /* ---------- board (2.5D: tiles tilted back, pieces standing up) ---------- */
-const S = 60, K = 0.8, D = 10; // hex radius, vertical squash, tile thickness
+const S = 60, K = 1, D = 6; // hex radius, vertical squash, tile thickness
 const TCOL = { woodland: '#1f7a1f', kopje: '#6f7f95', pasture: '#8fd53a', fields: '#ffc21a', reef: '#d9651e', sands: '#efd6a4', falls: '#3cc4e6', hidden: '#3b2c1c' };
 const TICON = { woodland: '🌳', kopje: '🪨', pasture: '🐄', fields: '🌽', reef: '⛏️', sands: '🏜️', falls: '🌈', hidden: '❔' };
 let vb = null, vbKey = null, mode = null, lastTurnKey = null, tradeOpen = false;
@@ -300,8 +301,8 @@ function boardBounds(v) {
   const t = E.topology(v.board.hexes);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   t.vertices.forEach(p => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); });
-  const m = 0.6;
-  return { x: (x0 - m) * S, y: (y0 - m) * S * K - 20, w: (x1 - x0 + 2 * m) * S, h: (y1 - y0 + 2 * m) * S * K + 40 };
+  const ph = innerWidth < 900, m = ph ? 0.58 : 0.6, extra = ph ? 70 : 40;
+  return { x: (x0 - m) * S, y: (y0 - m) * S * K - 20, w: (x1 - x0 + 2 * m) * S, h: (y1 - y0 + 2 * m) * S * K + extra };
 }
 function setVB() { $('board').setAttribute('viewBox', [vb.x, vb.y, vb.w, vb.h].map(n => n.toFixed(1)).join(' ')); }
 
@@ -348,7 +349,6 @@ function renderBoard(v) {
     '<linearGradient id="granite" x1="0" x2="1"><stop offset="0" stop-color="#d8d2c6"/><stop offset=".6" stop-color="#a9a297"/><stop offset="1" stop-color="#6e685f"/></linearGradient>' +
     '<linearGradient id="hexshade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>' +
     '<clipPath id="tokclip"><circle r="23"/></clipPath><clipPath id="portclip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>';
-  Object.keys(TCOL).filter(tk => tk !== 'hidden').forEach(tk => { defs += '<pattern id="tx-' + tk + '" patternContentUnits="objectBoundingBox" width="1" height="1"><image href="' + ART + 'simple-' + tk + '.webp" width="1" height="1" preserveAspectRatio="xMidYMid slice"/></pattern>'; });
   v.players.forEach((p, i) => { defs += pieceDefs(colorHex(p.color), i); });
   defs += '</defs>';
   const tg = targets(v);
@@ -356,28 +356,28 @@ function renderBoard(v) {
   const big = (hi, scale, dy, f) => { const c = E.hexCenter(v.board.hexes[hi].q, v.board.hexes[hi].r); return '<polygon points="' + t.hexV[hi].map(id => { const vx = c.x + (t.vertices[id].x - c.x) * scale, vy = c.y + (t.vertices[id].y - c.y) * scale; const q = P(vx, vy); return q[0].toFixed(1) + ',' + (q[1] + dy).toFixed(1); }).join(' ') + '"' + f + '/>'; };
   let h = defs, beach = '', sides = '', tops = '', deco = '';
   v.board.hexes.forEach((hx, hi) => {
-    beach += big(hi, 1.16, D + 4, ' fill="#000" opacity=".28"') ;
-    sides += big(hi, 1.1, D, ' fill="#d6bb82" stroke="#d6bb82" stroke-width="6" stroke-linejoin="round"');
+    beach += big(hi, 1.2, 4, ' fill="#bfe8f7" opacity=".55"');
+    sides += big(hi, 1.1, 2, ' fill="#f1dca4" stroke="#f1dca4" stroke-width="8" stroke-linejoin="round"');
   });
   v.board.hexes.forEach((hx, hi) => {
-    sides += poly(hi, D, ' fill="' + shade(TCOL[hx.t], -.55) + '" stroke="#2a1a0a" stroke-width="2" stroke-linejoin="round"');
-    tops += poly(hi, 0, ' fill="' + TCOL[hx.t] + '"') + poly(hi, 0, ' fill="url(#tx-' + hx.t + ')"') + poly(hi, 0, ' fill="url(#hexshade)" stroke="#3a2612" stroke-width="2.2" stroke-linejoin="round"');
+    const col = DZI.TILE[hx.t] || DZI.TILE.hidden;
+    sides += poly(hi, D, ' fill="' + shade(col, -.35) + '" stroke="' + shade(col, -.35) + '" stroke-width="2" stroke-linejoin="round"');
+    tops += poly(hi, 0, ' fill="' + col + '" stroke="#fbefc9" stroke-width="3.5" stroke-linejoin="round"') + big(hi, .9, 0, ' fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-linejoin="round"');
     const c = E.hexCenter(hx.q, hx.r), cc = P(c.x, c.y), cx = cc[0], cy = cc[1];
-    if (!window.__artOK) deco += hx.t === 'reef' ? svgCoin(cx, cy - 22, 9) : '<text x="' + cx + '" y="' + (cy - 14) + '" font-size="20" text-anchor="middle" opacity=".9">' + TICON[hx.t] + '</text>';
-    if (hx.t === 'falls') deco += '<text x="' + cx + '" y="' + (cy + 30) + '" font-size="10" font-weight="800" text-anchor="middle" fill="#fff" stroke="#0d3a52" stroke-width="3" paint-order="stroke">' + (v.bridge != null ? 'FALLS BRIDGE 🌉' : 'VICTORIA FALLS') + '</text>';
-    if (hx.n && glowUntil > Date.now() && hx.n === glowNum && hi !== v.board.baboon) tops += poly(hi, 0, ' class="glowhex" fill="#fff6c0" fill-opacity=".35" stroke="#ffe066" stroke-width="5" stroke-linejoin="round"');
+    deco += DZI.tile(hx.t, cx, cy - (hx.n ? 17 : 2), hx.n ? 1.3 : 1.6);
+    if (hx.t === 'falls') deco += '<text x="' + cx + '" y="' + (cy + 30) + '" font-family="Fredoka" font-size="10" font-weight="700" text-anchor="middle" fill="#fff" stroke="#1f7fa8" stroke-width="3" paint-order="stroke">' + (v.bridge != null ? 'FALLS BRIDGE' : 'VICTORIA FALLS') + '</text>';
+    if (hx.n && glowUntil > Date.now() && hx.n === glowNum && hi !== v.board.baboon) tops += poly(hi, 0, ' class="glowhex" fill="#fff" fill-opacity=".4" stroke="#fff" stroke-width="6" stroke-linejoin="round"');
     if (hx.n) {
       const hot = hx.n === 6 || hx.n === 8;
       const rolled = v.turn && v.turn.dice && v.turn.rolled && (v.turn.dice[0] + v.turn.dice[1]) === hx.n;
-      deco += '<g transform="translate(' + cx + ',' + (cy + 4) + ')"><ellipse cx="1.5" cy="6" rx="18" ry="9" fill="#000" opacity=".45"/>' +
-        '<ellipse cx="0" cy="3" rx="17.5" ry="15" fill="#8a6c44"/>' +
-        '<ellipse cx="0" cy="0" rx="17.5" ry="15" fill="url(#tok)" stroke="' + (rolled ? '#ffcc00' : '#6b4e2a') + '" stroke-width="' + (rolled ? 3.5 : 1.2) + '"/>' +
-        '<text y="5" font-family="Fredoka" font-weight="700" font-size="' + (hot ? 18 : 16) + '" text-anchor="middle" fill="' + (hot ? '#c21d1d' : '#2a1a0a') + '">' + hx.n + '</text>';
+      deco += '<g transform="translate(' + cx + ',' + (cy + 16) + ')"><rect x="-15" y="-13" width="30" height="30" rx="8" fill="#000" opacity=".18"/>' +
+        '<rect x="-15" y="-15" width="30" height="30" rx="8" fill="#fffaf0" stroke="' + (rolled ? '#ffb800' : '#3a2a1a') + '" stroke-width="' + (rolled ? 3.5 : 1.5) + '"/>' +
+        '<text y="4" font-family="Fredoka" font-weight="700" font-size="' + (hot ? 19 : 17) + '" text-anchor="middle" fill="' + (hot ? '#d62f2f' : '#2a1a0a') + '">' + hx.n + '</text>';
       const pips = E.PIPS[hx.n];
-      for (let i = 0; i < pips; i++) deco += '<circle cx="' + ((i - (pips - 1) / 2) * 3.6).toFixed(1) + '" cy="10" r="1.25" fill="' + (hot ? '#c21d1d' : '#2a1a0a') + '"/>';
+      for (let i = 0; i < pips; i++) deco += '<circle cx="' + ((i - (pips - 1) / 2) * 3.6).toFixed(1) + '" cy="10" r="1.3" fill="' + (hot ? '#d62f2f' : '#2a1a0a') + '"/>';
       deco += '</g>';
     }
-    if (hx.animal) deco += '<g transform="translate(' + (cx + 25) + ',' + (cy + 20) + ')"><circle r="10" fill="#1b130cd0" stroke="#f0b400" stroke-width="1.5"/><text y="4.5" font-size="12" text-anchor="middle">' + E.ANIMAL_ICON[hx.animal] + '</text></g>';
+    if (hx.animal) deco += '<g transform="translate(' + (cx + 25) + ',' + (cy + 20) + ')"><circle r="10" fill="#fffaf0" stroke="#3a2a1a" stroke-width="1.5"/><text y="4.5" font-size="12" text-anchor="middle">' + E.ANIMAL_ICON[hx.animal] + '</text></g>';
   });
   h += beach + sides + tops + deco;
   // trading posts
@@ -388,7 +388,7 @@ function renderBoard(v) {
     const [px, py] = P(mx + dx / l * 0.62, my + dy / l * 0.62), A = P(a.x, a.y), B = P(b.x, b.y);
     const plank = (X, Y) => '<line x1="' + X + '" y1="' + Y + '" x2="' + px + '" y2="' + py + '" stroke="#3a2612" stroke-width="7" stroke-linecap="round"/><line x1="' + X + '" y1="' + Y + '" x2="' + px + '" y2="' + py + '" stroke="#a5783f" stroke-width="4" stroke-linecap="round" stroke-dasharray="3 2"/>';
     h += plank(A[0], A[1] + 4) + plank(B[0], B[1] + 4) +
-      '<g transform="translate(' + px.toFixed(1) + ',' + py.toFixed(1) + ')"><ellipse cy="5" rx="19" ry="8" fill="#000" opacity=".35"/><circle r="17" fill="#3a2612"/><circle r="15" cy="-1.5" fill="url(#tok)" stroke="#a5783f" stroke-width="2"/>' +
+      '<g transform="translate(' + px.toFixed(1) + ',' + py.toFixed(1) + ')"><rect x="-16" y="-14" width="32" height="32" rx="9" fill="#000" opacity=".18"/><rect x="-16" y="-16" width="32" height="32" rx="9" fill="#fffaf0" stroke="#3a2a1a" stroke-width="1.5"/>' +
       (p.kind === 'any' ? '<text y="3.5" font-family="Fredoka" font-weight="700" font-size="12" text-anchor="middle" fill="#2a1a0a">3:1</text><text y="-6" font-size="7" font-weight="800" text-anchor="middle" fill="#6b4e2a">ANY</text>'
         : svgRes(p.kind, 0, 1, 12) + '<text y="11" font-family="Fredoka" font-weight="700" font-size="9" text-anchor="middle" fill="#2a1a0a">2:1</text>') + '</g>';
   });
@@ -538,7 +538,7 @@ function renderGame(v) {
   $('gseason').onclick = () => v.season && toast(E.SEASONS[v.season].text);
   $('gmarket').style.display = v.market ? '' : 'none';
   if (v.market) $('gmarket').innerHTML = '🧺 ' + RES.filter(k => v.market[k] < v.settings.bankRate).map(k => ic(k) + ' ' + v.market[k] + ':1').join(' · ');
-  $('gbank').innerHTML = '<span class="mut">Bank</span> ' + (v.bank ? RES.map(k => '<span class="bk">' + ic(k) + (v.bank[k] > 99 ? '∞' : v.bank[k]) + '</span>').join('') : '') + '<span class="bk">📜' + (v.deck || 0) + '</span>';
+  $('gbank').innerHTML = '<span class="bkic" title="Bank">' + UIC.bank + '</span>' + (v.bank ? RES.map(k => '<span class="bkc" title="' + RI[k].name + ' in the bank" style="background-image:url(&quot;' + CURL[k] + '&quot;)"><b>' + (v.bank[k] > 99 ? '∞' : v.bank[k]) + '</b></span>').join('') : '') + '<span class="bkc dev" title="Indaba cards left"><b>' + (v.deck || 0) + '</b></span>';
   $('prompt').innerHTML = promptText(v);
   $('prompt').classList.toggle('mine', myTurn || (v.phase === 'setup' && v.setup.order[v.setup.i] === me));
   if (v.board) renderBoard(v);
@@ -564,7 +564,7 @@ function renderGame(v) {
 
 const DEV_ICON = { ranger: '🛡️', nhimbe: '🛤️', harvest: '🌾', marketday: '🧺', landmark: '🏛️' };
 function resCard(k, n, extra) {
-  return '<div class="rc' + (n ? '' : ' zero') + '" data-rc="' + k + '" title="' + RI[k].name + '"' + (extra || '') + '><div class="fb">' + ic(k) + '</div><div class="art" style="background-image:url(' + ART + 'scard-' + k + '.webp)"></div><div class="lab">' + RI[k].name + '</div><div class="cnt">' + n + '</div></div>';
+  return '<div class="rc' + (n ? '' : ' zero') + '" data-rc="' + k + '" title="' + RI[k].name + '"' + (extra || '') + '><div class="fb">' + ic(k) + '</div><div class="art" style="background-image:url(&quot;' + CURL[k] + '&quot;)"></div><div class="lab">' + RI[k].name + '</div><div class="cnt">' + n + '</div></div>';
 }
 function renderHand(v) {
   const my = v.players[v.me], T = v.turn || {};
@@ -602,7 +602,7 @@ $('hand').addEventListener('click', e => {
 
 function slotCards(r, side) {
   const out = [];
-  RES.forEach(k => { for (let i = 0; i < (r[k] || 0); i++) out.push('<div class="sc" data-slot="' + side + ':' + k + '" style="background-image:url(' + ART + 'scard-' + k + '.webp)" title="' + RI[k].name + '"><div class="fb" style="z-index:-1">' + ic(k) + '</div></div>'); });
+  RES.forEach(k => { for (let i = 0; i < (r[k] || 0); i++) out.push('<div class="sc" data-slot="' + side + ':' + k + '" style="background-image:url(&quot;' + CURL[k] + '&quot;)" title="' + RI[k].name + '"><div class="fb" style="z-index:-1">' + ic(k) + '</div></div>'); });
   return out.join('');
 }
 function renderPanel(v) {
@@ -663,6 +663,14 @@ function pieceIcon(k, col) {
   if (k === 'encl') return '<svg class="pc" viewBox="-26 -32 52 48">' + d + enclosure(0, 0, id) + '</svg>';
   return '';
 }
+const UIC = {
+  trade: '<svg class="pc" viewBox="-20 -20 40 40"><rect x="-15" y="-13" width="14" height="19" rx="3" fill="#8fcf4c" stroke="#3a2a1a" stroke-width="1.6"/><rect x="1" y="-6" width="14" height="19" rx="3" fill="#f2be2c" stroke="#3a2a1a" stroke-width="1.6"/><path d="M-6 12 q-6 0 -6 -6 l-3 3 m3 -3 l3 3 M6 -12 q6 0 6 6 l3 -3 m-3 3 l-3 -3" fill="none" stroke="#3a2a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  card: '<svg class="pc" viewBox="-20 -20 40 40"><rect x="-11" y="-16" width="22" height="32" rx="4" fill="#7a5bd6" stroke="#3a2a1a" stroke-width="1.6"/><rect x="-7.5" y="-12.5" width="15" height="25" rx="2.5" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.4"/><text y="5" font-family="Fredoka" font-weight="700" font-size="15" text-anchor="middle" fill="#ffd84a">?</text></svg>',
+  dice: '<svg class="pc" viewBox="-20 -20 40 40"><rect x="-16" y="-10" width="17" height="17" rx="4" fill="#fff" stroke="#3a2a1a" stroke-width="1.6" transform="rotate(-12 -8 -2)"/><rect x="0" y="-6" width="17" height="17" rx="4" fill="#fff" stroke="#3a2a1a" stroke-width="1.6" transform="rotate(10 8 2)"/><circle cx="-8" cy="-2" r="2" fill="#d62f2f"/><circle cx="5" cy="-1" r="1.6" fill="#3a2a1a"/><circle cx="12" cy="6" r="1.6" fill="#3a2a1a"/></svg>',
+  next: '<svg class="pc" viewBox="-20 -20 40 40"><path d="M-14 -11 L0 0 L-14 11 Z M0 -11 L14 0 L0 11 Z" fill="#fff" stroke="#145c2e" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  wait: '<svg class="pc" viewBox="-20 -20 40 40"><path d="M-10 -15 H10 M-10 15 H10 M-8 -15 Q-8 -4 0 0 Q8 -4 8 -15 M-8 15 Q-8 4 0 0 Q8 4 8 15" fill="none" stroke="#3a2a1a" stroke-width="2.2" stroke-linecap="round"/><path d="M-5 11 Q0 6 5 11 Z" fill="#f2be2c"/></svg>',
+  bank: '<svg viewBox="-20 -20 40 40" width="30" height="30"><path d="M-16 -6 L0 -16 L16 -6 Z" fill="#e8812e" stroke="#3a2a1a" stroke-width="1.6" stroke-linejoin="round"/><rect x="-14" y="-6" width="28" height="3" fill="#fffaf0" stroke="#3a2a1a" stroke-width="1.4"/><path d="M-11 -2 V10 M-4 -2 V10 M4 -2 V10 M11 -2 V10" stroke="#3a2a1a" stroke-width="3"/><path d="M-11 -2 V10 M-4 -2 V10 M4 -2 V10 M11 -2 V10" stroke="#fffaf0" stroke-width="1.4"/><rect x="-16" y="10" width="32" height="4" rx="1" fill="#fffaf0" stroke="#3a2a1a" stroke-width="1.4"/></svg>'
+};
 function costDots(c, have) { return '<div class="cost">' + RES.map(k => { const out = []; for (let j = 0; j < (c[k] || 0); j++) out.push('<b class="' + (have && have[k] > j ? 'ok' : 'no') + '">' + ic(k) + '</b>'); return out.join(''); }).join('') + '</div>'; }
 function dieSVG(n, s) {
   const P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[n] || [];
@@ -680,15 +688,23 @@ function renderActions(v) {
   const dice = T.dice && T.rolled ? dieSVG(T.dice[0], 26) + dieSVG(T.dice[1], 26) : dieSVG(0, 26) + dieSVG(0, 26);
   if (v.phase === 'over') { $('actions').innerHTML = '<button class="btn pri" data-act="scores">🏆 Final scores</button>' + (v.isHost ? '<button class="btn grn" data-act="newgame">🔁 New game</button>' : ''); return; }
   let h = '';
-  h += btn('trade', '<span style="font-size:24px">🤝</span><span class="ttl">Trade</span>', 'Trade with players or the bank', myTurn && T.rolled, tradeOpen ? 'sel' : '', why());
-  h += btn('buy', '<span style="font-size:22px">📜</span><span class="ttl">Indaba</span>' + costDots(E.COST.card, my && my.res), 'Buy an Indaba card: cattle, maize, gold', myTurn && T.rolled && can(E.COST.card) && v.deck > 0, '', v.deck > 0 ? why(E.COST.card) : 'The Indaba deck is empty');
-  h += btn('path', pieceIcon('path', col) + '<span class="ttl">Path</span>' + costDots(E.COST.path, my && my.res), 'Footpath: timber, granite', myTurn && T.rolled && can(E.COST.path) && L.path.length && used.path < lim.path, '', why(E.COST.path, L.path.length, used && lim.path - used.path, 'footpath'));
-  h += btn('home', pieceIcon('home', col) + '<span class="ttl">Home</span>' + costDots(E.COST.home, my && my.res), 'Homestead (1 pt): timber, granite, cattle, maize', myTurn && T.rolled && can(E.COST.home) && L.home.length && used.home < lim.home, '', why(E.COST.home, L.home.length, used && lim.home - used.home, 'homestead'));
-  h += btn('encl', pieceIcon('encl', col) + '<span class="ttl">Enclosure</span>' + costDots(E.COST.encl, my && my.res), 'Great Enclosure (2 pts): 2 maize, 3 gold', myTurn && T.rolled && can(E.COST.encl) && L.encl.length && used.encl < lim.encl, '', why(E.COST.encl, L.encl.length, used && lim.encl - used.encl, 'Great Enclosure'));
-  if (v.settings.mod_falls && v.bridge == null && myTurn && T.rolled && can(E.COST.bridge)) h += btn('bridge', '<span style="font-size:22px">🌉</span><span class="ttl">Bridge</span>' + costDots(E.COST.bridge, my && my.res), 'Falls Bridge (2 pts)', true);
+  const left = k => lim ? Math.max(0, lim[k] - used[k]) : '';
+  const badge = n => n === '' ? '' : '<b class="left">' + n + '</b>';
+  h += btn('trade', UIC.trade + '<span class="ttl">Trade</span>', 'Trade with players or the bank', myTurn && T.rolled, tradeOpen ? 'sel' : '', why());
+  h += btn('buy', UIC.card + '<span class="ttl">Indaba</span>' + costDots(E.COST.card, my && my.res) + badge(v.deck), 'Buy an Indaba card: cattle, maize, gold', myTurn && T.rolled && can(E.COST.card) && v.deck > 0, '', v.deck > 0 ? why(E.COST.card) : 'The Indaba deck is empty');
+  h += btn('path', pieceIcon('path', col) + '<span class="ttl">Path</span>' + costDots(E.COST.path, my && my.res) + badge(left('path')), 'Footpath: timber, granite', myTurn && T.rolled && can(E.COST.path) && L.path.length && used.path < lim.path, '', why(E.COST.path, L.path.length, used && lim.path - used.path, 'footpath'));
+  h += btn('home', pieceIcon('home', col) + '<span class="ttl">Home</span>' + costDots(E.COST.home, my && my.res) + badge(left('home')), 'Homestead (1 pt): timber, granite, cattle, maize', myTurn && T.rolled && can(E.COST.home) && L.home.length && used.home < lim.home, '', why(E.COST.home, L.home.length, used && lim.home - used.home, 'homestead'));
+  h += btn('encl', pieceIcon('encl', col) + '<span class="ttl">Enclosure</span>' + costDots(E.COST.encl, my && my.res) + badge(left('encl')), 'Great Enclosure (2 pts): 2 maize, 3 gold', myTurn && T.rolled && can(E.COST.encl) && L.encl.length && used.encl < lim.encl, '', why(E.COST.encl, L.encl.length, used && lim.encl - used.encl, 'Great Enclosure'));
+  if (v.settings.mod_falls && v.bridge == null && myTurn && T.rolled && can(E.COST.bridge)) h += btn('bridge', DZI.tile('falls', 0, 0, 1).replace(/^/, '<svg class="pc" viewBox="-20 -20 40 40">') + '</svg><span class="ttl">Bridge</span>' + costDots(E.COST.bridge, my && my.res), 'Falls Bridge (2 pts)', true);
   const rollable = myTurn && !T.rolled;
-  h += '<button class="ab dicebtn' + (rollable ? ' go' : '') + '" data-act="roll" title="Roll the dice"' + (rollable ? '' : ' disabled style="opacity:1"') + '><span class="dd">' + dice + '</span><span class="ttl">' + (rollable ? 'ROLL' : T.dice && T.rolled ? 'Rolled ' + (T.dice[0] + T.dice[1]) : 'Dice') + '</span></button>';
-  h += btn('end', '<span style="font-size:22px">⏭️</span><span class="ttl">End turn</span>', 'End your turn', myTurn && T.rolled, myTurn && T.rolled ? 'end' : '', why());
+  h += btn('end', (rollable ? UIC.dice : myTurn ? UIC.next : UIC.wait) + '<span class="ttl">' + (rollable ? 'Roll' : myTurn ? 'End turn' : 'Waiting') + '</span>', rollable ? 'Roll the dice' : 'End your turn', myTurn, myTurn ? (rollable ? 'go' : 'end') : '', why());
+  // dice live on the board, colonist-style: tap them to roll
+  const db = $('dicebox');
+  if (db && !db.classList.contains('rolling')) {
+    db.innerHTML = '<div class="dpair">' + (T.dice && T.rolled ? dieSVG(T.dice[0], 54) + dieSVG(T.dice[1], 54) : dieSVG(T.dice ? T.dice[0] : 0, 54) + dieSVG(T.dice ? T.dice[1] : 0, 54)) + '</div>' + (rollable ? '<div class="dlab">Tap to roll</div>' : '');
+    db.classList.toggle('go', rollable); db.classList.toggle('dim', !(T.rolled && T.dice) && !rollable);
+    db.style.display = v.phase === 'play' ? '' : 'none';
+  }
   $('actions').innerHTML = h;
 }
 $('actions').addEventListener('click', e => {
@@ -696,7 +712,7 @@ $('actions').addEventListener('click', e => {
   if (btn.classList.contains('off')) { const w = btn.dataset.why; if (w) toast(w); shakeEl(btn); return; }
   const a = btn.dataset.act, v = view;
   if (a === 'roll') { document.querySelectorAll('#fx .banner.turn').forEach(b => b.remove()); send({ t: 'roll' }); }
-  else if (a === 'end') { mode = null; tradeOpen = false; send({ t: 'end' }); }
+  else if (a === 'end') { if (v.turn && !v.turn.rolled) { document.querySelectorAll('#fx .banner.turn').forEach(b => b.remove()); send({ t: 'roll' }); return; } mode = null; tradeOpen = false; send({ t: 'end' }); }
   else if (a === 'path' || a === 'home' || a === 'encl') { mode = mode === a ? null : a; tradeOpen = false; renderGame(v); }
   else if (a === 'buy') send({ t: 'buyCard' });
   else if (a === 'bridge') send({ t: 'build', k: 'bridge' });
@@ -712,6 +728,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { mode = null; tradeOpen = false; renderGame(view); }
 });
 $('bmenu').addEventListener('click', () => view && menuSheet(view));
+$('brules').addEventListener('click', () => openSheet('rules', '<div class="rules">' + RULES + '</div><button class="btn big" data-close>Close</button>'));
+$('dicebox').addEventListener('click', () => { const v = view; if (!v || v.phase !== 'play') return; const T = v.turn; if (T.p === v.me && !T.rolled && !T.sub) { document.querySelectorAll('#fx .banner.turn').forEach(b => b.remove()); send({ t: 'roll' }); } });
 $('sheetbox').addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
 
 
@@ -843,7 +861,7 @@ function autoSheets(v) {
   const T = v.turn || {}, me = v.me;
   if (v.phase === 'over') { if (overShown !== v.code + v.seq) { overShown = v.code + v.seq; overSheet(v); } return; }
   if (v.phase !== 'play') { if (['discard', 'steal', 'harvest', 'marketday'].includes(sheetKind)) closeSheet(); return; }
-  if (T.sub === 'discard' && T.discard && T.discard[me] != null) { discardSheet(v); return; }
+  if (T.sub === 'discard' && T.discard && T.discard[me] != null) { const wait = sheetKind === 'discard' ? 0 : diceBusyUntil + 500 - Date.now(); if (wait > 0) { clearTimeout(autoSheets.t); autoSheets.t = setTimeout(() => view && autoSheets(view), wait + 50); } else discardSheet(v); return; }
   if (T.p === me && T.sub === 'steal') { const wait = Math.max(diceBusyUntil - Date.now(), bannerBusy ? 600 : 0); if (wait > 0) { clearTimeout(autoSheets.t); autoSheets.t = setTimeout(() => view === v && autoSheets(v), wait + 50); } else stealSheet(v); return; }
   if (T.p === me && T.sub === 'harvest') { harvestSheet(v); return; }
   if (T.p === me && T.sub === 'marketday') { if (sheetKind !== 'marketday') marketSheet(v); return; }
@@ -858,7 +876,7 @@ setInterval(() => {
   const v = view, el = $('gtimer');
   if (!v || !v.turn || !v.turn.deadline || v.phase !== 'play') { el.style.display = 'none'; return; }
   const sec = Math.max(0, Math.round((v.turn.deadline - Date.now()) / 1000));
-  el.style.display = ''; el.textContent = '⏱️ ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  el.style.display = ''; el.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   el.style.color = sec < 15 ? '#ff7b7b' : '';
 }, 500);
 
@@ -920,7 +938,7 @@ function flyCard(from, to, k, opts) {
   opts = opts || {};
   const el = document.createElement('div');
   el.className = 'flycard' + (opts.back ? ' back' : '');
-  if (!opts.back && k) el.style.backgroundImage = 'url(' + ART + 'scard-' + k + '.webp)';
+  if (!opts.back && k) el.style.backgroundImage = 'url("' + CURL[k] + '")';
   if (opts.html) el.innerHTML = opts.html;
   FXL.appendChild(el);
   const midx = (from.x + to.x) / 2, midy = Math.min(from.y, to.y) - 70 - Math.random() * 40;
@@ -966,42 +984,35 @@ function flash(color) { const el = document.createElement('div'); el.className =
 // big tumbling dice in the middle of the board
 let diceBusyUntil = 0;
 function diceRoll(v, d, done) {
-  const bw = $('bw').getBoundingClientRect(), small = innerWidth < 900, sz = small ? 64 : 84;
-  const cx = bw.left + bw.width / 2, cy = bw.top + bw.height * .45;
-  const btn = elCenter(document.querySelector('[data-act="roll"]')) || { x: cx + 160, y: cy + 220 };
-  const wrap = document.createElement('div'); wrap.className = 'dicefx';
-  wrap.style.left = cx + 'px'; wrap.style.top = cy + 'px';
-  wrap.innerHTML = '<div class="die3">' + dieSVG(1, sz) + '</div><div class="die3">' + dieSVG(1, sz) + '</div>';
-  FXL.appendChild(wrap);
-  const dice = wrap.querySelectorAll('.die3'), gap = sz * .62, h = sz / 2;
-  let n = 0; const iv = setInterval(() => { dice.forEach(el => { el.innerHTML = dieSVG(1 + Math.floor(Math.random() * 6), sz); }); if (++n > 5) clearInterval(iv); }, 90);
-  const sx = btn.x - cx, sy = btn.y - cy;
-  dice.forEach((el, i) => el.animate([
-    { transform: 'translate(' + (sx - h + (i ? 14 : -14)) + 'px,' + (sy - h) + 'px) rotate(' + (i ? 320 : -280) + 'deg) scale(.35)', opacity: 0 },
-    { transform: 'translate(' + ((i ? gap : -gap) - h) + 'px,' + (-h) + 'px) rotate(' + (i ? 14 : -10) + 'deg) scale(1.08)', opacity: 1, offset: .55 },
-    { transform: 'translate(' + ((i ? gap : -gap) - h) + 'px,' + (-h - 14) + 'px) rotate(' + (i ? 4 : -3) + 'deg) scale(1.02)', offset: .7 },
-    { transform: 'translate(' + ((i ? gap : -gap) - h) + 'px,' + (-h) + 'px) rotate(0deg) scale(1)', offset: .85 },
-    { transform: 'translate(' + ((i ? gap : -gap) - h) + 'px,' + (-h) + 'px) rotate(0deg) scale(1)', opacity: 1 }
-  ], { duration: 900, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }));
+  // the dice tumble right where they live on the board, then the total pops up above them
+  const db = $('dicebox'), pair = db && db.querySelector('.dpair');
+  const sum = d[0] + d[1];
   SND.play('dice');
-  diceBusyUntil = Date.now() + 1800;
+  diceBusyUntil = Date.now() + 1500;
+  if (!pair || !db.offsetWidth) { setTimeout(() => done && done(), 300); return; }
+  db.classList.add('rolling'); db.classList.remove('go', 'dim');
+  const lab = db.querySelector('.dlab'); if (lab) lab.remove();
+  const dice = pair.children;
+  let n = 0; const iv = setInterval(() => { pair.innerHTML = dieSVG(1 + Math.floor(Math.random() * 6), 54) + dieSVG(1 + Math.floor(Math.random() * 6), 54); if (++n > 7) clearInterval(iv); }, 80);
+  pair.animate([
+    { transform: 'translateY(0) rotate(0) scale(1)' },
+    { transform: 'translateY(-46px) rotate(-14deg) scale(1.18)', offset: .3 },
+    { transform: 'translateY(0) rotate(8deg) scale(1)', offset: .6 },
+    { transform: 'translateY(-12px) rotate(-3deg) scale(1.04)', offset: .78 },
+    { transform: 'translateY(0) rotate(0) scale(1)' }
+  ], { duration: 760, easing: 'cubic-bezier(.3,.7,.4,1)' });
   setTimeout(() => {
     clearInterval(iv);
-    dice[0].innerHTML = dieSVG(d[0], sz); dice[1].innerHTML = dieSVG(d[1], sz);
-    const sum = d[0] + d[1];
-    if (sum === 7) wrap.classList.add('seven');
-  }, 500);
-  setTimeout(() => {
-    const sum = d[0] + d[1];
+    pair.innerHTML = dieSVG(d[0], 54) + dieSVG(d[1], 54);
+    db.classList.remove('rolling'); db.classList.toggle('seven', sum === 7);
     SND.play('build');
-    $('board').animate([{ transform: 'translateY(0)' }, { transform: 'translateY(4px)' }, { transform: 'translateY(-2px)' }, { transform: 'translateY(0)' }], { duration: 180 });
-    const tot = document.createElement('div'); tot.className = 'dicetot' + (sum === 7 ? ' seven' : ''); tot.textContent = sum; tot.style.top = (h + 10) + 'px'; wrap.appendChild(tot);
-    tot.animate([{ transform: 'translate(-50%,0) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,0) scale(1.3)', opacity: 1, offset: .5 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'forwards' });
+    $('board').animate([{ transform: 'translateY(0)' }, { transform: 'translateY(3px)' }, { transform: 'translateY(-1px)' }, { transform: 'translateY(0)' }], { duration: 170 });
+    const c = elCenter(pair), tot = document.createElement('div');
+    tot.className = 'dicetot' + (sum === 7 ? ' seven' : ''); tot.textContent = sum; FXL.appendChild(tot);
+    tot.style.left = c.x + 'px'; tot.style.top = (c.y - 70) + 'px';
+    tot.animate([{ transform: 'translate(-50%,20px) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-4px) scale(1.25)', opacity: 1, offset: .5 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'forwards' });
+    setTimeout(() => tot.animate([{ opacity: 1, transform: 'translate(-50%,0) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-24px) scale(.9)' }], { duration: 350, fill: 'forwards' }).onfinish = () => tot.remove(), 1100);
     if (done) done();
-    setTimeout(() => {
-      dice.forEach(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }));
-      tot.animate([{ transform: 'translate(-50%,0) scale(1)', opacity: 1 }, { transform: 'translate(calc(-50% + ' + sx + 'px),' + (sy - h - 10) + 'px) scale(.4)', opacity: .2 }], { duration: 320, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).onfinish = () => wrap.remove();
-    }, 1100);
   }, 770);
 }
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#1b130c">
+<meta name="theme-color" content="#4aa3df">
 <title>Dzimba: Houses of Stone</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
@@ -282,6 +282,142 @@ html,body{overflow:hidden;width:100%}
 .nobit .btn{padding:8px 12px;font-size:13px}
 @media(max-width:899px){#players .pl.mine{order:-1}}
 @media(max-width:899px){.htot:not(.over){display:none}.rc.dev.stack{box-shadow:3px -3px 0 #6b4e2a,6px -6px 0 #4d3820}}
+
+/* ===== v3: light, upbeat, colonist-style layout (own art) ===== */
+:root{--bg:#4aa3df;--panel:#fffaf0;--panel2:#f4ead4;--line:#e3d3ad;--txt:#3a2a1a;--mut:#8a7458;--gold:#e8a400;--sea:#4aa3df;--ink:#3a2a1a}
+html,body{background:#4aa3df;color:var(--txt)}
+body{background:linear-gradient(#7cc4ef,#4aa3df 50%) fixed}
+.brand h1{background:linear-gradient(#ffe08a,#f0a500);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1.5px #7a4a00}
+.brand .sub{color:#fff;text-shadow:0 1px 2px #0005}
+.card{background:var(--panel);border:0;box-shadow:0 6px 0 #0001,0 10px 24px #0002}
+.field,.set select,.set input[type=number]{background:#fff;color:var(--txt);border:2px solid var(--line)}
+.btn{background:#fff;border:2px solid var(--line);color:var(--txt);box-shadow:0 3px 0 #0002}
+.btn.pri{background:linear-gradient(#ffd54a,#f5b400);color:#3a2400;border-color:#e09a00}
+.btn.grn{background:linear-gradient(#4fd17a,#22a352);border-color:#1b8a44;color:#fff}
+.btn.red{background:#fff;border-color:#f0b0a8;color:#c0392b}
+.code{color:#e08a00}
+.plist li,.mod{border-color:var(--line)}
+.switch span{background:#d9cba8}
+.toast{background:#3a2a1af0;color:#fff;border-radius:14px}
+
+#game.on{grid-template-columns:minmax(0,1fr) 340px;background:#4aa3df}
+#game .boardwrap{background:radial-gradient(ellipse at 50% 45%,#6ec0ef 0,#4aa3df 55%,#3b92cf 100%)}
+#game .boardwrap:after{box-shadow:none}
+#game .tools{left:12px;top:12px;display:flex;flex-direction:column;gap:8px}
+#game .tools button{width:44px;height:44px;border-radius:14px;background:#fffaf0;border:2px solid #fff;color:var(--ink);font-size:20px;font-weight:800;box-shadow:0 3px 0 #0002,0 4px 10px #0002}
+#game .topr{right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60%}
+#game .chip{background:#fffaf0;border:2px solid #fff;color:var(--ink);box-shadow:0 3px 0 #0002}
+#game .chip.gold{color:#b06d00}
+#game .dicebox{right:16px;bottom:70px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:default;z-index:4}
+#game .dicebox .dpair{display:flex;gap:8px;filter:drop-shadow(0 5px 0 #0002)}
+#game .dicebox.dim .dpair{opacity:.55}
+#game .dicebox.go{cursor:pointer}
+#game .dicebox.go .dpair{animation:dicebob 1.1s ease-in-out infinite}
+@keyframes dicebob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#game .dicebox .dlab{background:#ffd54a;color:#3a2400;font-family:Fredoka;font-weight:700;font-size:14px;padding:3px 12px;border-radius:12px;border:2px solid #fff;box-shadow:0 3px 0 #0002}
+#game .dicebox.seven svg rect:last-of-type{fill:#ffe1dc}
+#game .status{right:16px;bottom:14px;left:auto;display:flex;gap:6px;align-items:stretch;z-index:4}
+#game .prompt{position:static;transform:none;background:#fffaf0;border:2px solid #fff;color:var(--ink);border-radius:14px;padding:9px 16px;font-size:15px;box-shadow:0 3px 0 #0002,0 6px 16px #0002;max-width:min(70vw,460px)}
+#game .prompt.mine{background:#fff3c4;border-color:#ffd54a;box-shadow:0 0 0 3px #ffd54a88,0 3px 0 #0002}
+#game .tmr{background:#fffaf0;border:2px solid #fff;border-radius:14px;padding:9px 12px;font-family:Fredoka;font-weight:700;font-size:16px;color:var(--ink);box-shadow:0 3px 0 #0002;font-variant-numeric:tabular-nums}
+#bw:has(.panel:not(:empty)) .status{opacity:1}
+
+#game .side{background:#e9f3fa;border-left:0;padding:10px;gap:8px}
+#game .logbox{background:#fffaf0;border-radius:14px;box-shadow:0 3px 0 #0001;padding:8px 10px;font-size:13px}
+#game .logbox div{border-bottom:1px dashed #00000014;color:var(--ink)}
+#game .bankrow{display:flex;align-items:center;gap:6px;background:#fffaf0;border-radius:14px;padding:8px 10px;box-shadow:0 3px 0 #0001;flex:none}
+#game .bkic{flex:none;display:grid}
+#game .bkc{position:relative;width:34px;height:46px;border-radius:6px;background:#ddd center/cover;flex:none;box-shadow:0 2px 0 #0002}
+#game .bkc.dev{background:linear-gradient(#8a6ce0,#5b3fb8);border:2px solid #fff}
+#game .bkc b{position:absolute;top:-7px;right:-7px;min-width:21px;height:21px;border-radius:11px;background:#fff;border:2px solid var(--ink);font-family:Fredoka;font-size:11px;display:grid;place-items:center;color:var(--ink)}
+#game .players{border-top:0;padding:0;gap:8px}
+#game .pl{background:#fffaf0;border:2px solid #fff;border-radius:14px;box-shadow:0 3px 0 #0001;color:var(--ink);padding:8px 10px}
+#game .pl.cur{border-color:#ffd54a;box-shadow:0 0 0 3px #ffd54a88}
+#game .pl.cur:before{background:#ffb800}
+#game .pl.mine{order:99;margin-top:6px;background:#fff;border-color:#bfe0f5}
+#game .pl.mine.cur{border-color:#ffd54a}
+#game .stats{color:#6b5a44}
+#game .vpb{color:#e08a00}
+#game .vpb small{color:var(--mut)}
+#game .pl.danger{border-color:#ff8a7a}
+#game .you{background:#ffd54a;color:#3a2400}
+
+#game .hud{background:#e9f3fa;border-top:0;padding:10px 12px max(10px,env(safe-area-inset-bottom));gap:12px;align-items:stretch}
+#game .hand{background:#fffaf0;border-radius:16px;padding:16px 10px 8px;box-shadow:0 3px 0 #0001,inset 0 0 0 2px #fff;align-items:flex-end;min-height:104px}
+#game .rc{border:2px solid #fff;box-shadow:0 3px 0 #0002,0 4px 8px #0002;background-color:#eee}
+#game .rc .art{border-radius:7px}
+#game .rc .fb{display:none}
+#game .rc .lab{background:#ffffffd9;color:var(--ink);border-radius:0 0 7px 7px}
+#game .rc .cnt{background:#fff;border:2px solid var(--ink);color:var(--ink)}
+#game .rc.zero{filter:grayscale(.6) opacity(.45)}
+#game .rc.zero .cnt{border-color:#bbb;color:#999}
+#game .rc.dev{border-color:#b9a6f0}
+#game .rc.dev .art{opacity:1!important;background:linear-gradient(#8a6ce0,#5b3fb8)!important}
+#game .rc.dev .fb{display:block;z-index:1;color:#fff}
+#game .rc.dev.playable{box-shadow:0 0 0 3px #ffd54a,0 4px 10px #0003}
+#game .handsep{background:var(--line)}
+#game .htot{background:#fff;border:2px solid var(--line);color:var(--ink)}
+#game .htot.over{background:#ffe5e0;border-color:#ff7a66}
+#game .acts{gap:8px;align-items:stretch}
+#game .ab{width:78px;height:auto;min-height:96px;border-radius:16px;background:linear-gradient(#ffffff,#e4f1fb);border:2px solid #fff;color:var(--ink);box-shadow:0 4px 0 #9cc6e4,0 6px 12px #0002;gap:4px;padding:8px 4px}
+#game .ab svg.pc{width:42px;height:38px}
+#game .ab .ttl{font-size:12px;font-weight:800}
+#game .ab .left{position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;border-radius:12px;background:#fff;border:2px solid var(--ink);font-family:Fredoka;font-size:12px;display:grid;place-items:center}
+#game .ab.can{background:linear-gradient(#fffbe6,#ffe9a3);box-shadow:0 4px 0 #e0b23a,0 6px 12px #0002}
+#game .ab.off{opacity:.55;filter:saturate(.4)}
+#game .ab.sel{outline:3px solid #ffb800;outline-offset:2px}
+#game .ab.go{background:linear-gradient(#ffe066,#ffc21a);box-shadow:0 4px 0 #d19a00,0 6px 12px #0002}
+#game .ab.end{background:linear-gradient(#5fdc8a,#25a957);color:#fff;box-shadow:0 4px 0 #17803e,0 6px 12px #0002}
+#game .ab:not(.off):active{transform:translateY(3px);box-shadow:0 1px 0 #9cc6e4}
+#game .ab .cost b.no{opacity:.35}
+#game .panel{top:12px;right:12px;left:auto;bottom:auto;transform:none;background:#fffaf0;border:2px solid #fff;color:var(--ink);box-shadow:0 6px 0 #0002,0 10px 30px #0003;width:min(94%,420px);animation:offerin .3s cubic-bezier(.3,1.4,.5,1)}
+@keyframes offerin{from{transform:translateY(-20px) scale(.9);opacity:0}to{transform:none;opacity:1}}
+#game .panel .slots{background:#f1e7cf}
+#game .getrow button{background:#fff;border:2px solid var(--line)}
+#game .sc{border:2px solid #fff}
+#game .sc .fb{display:none}
+.sheet{background:#0006}
+.sheet .box{background:var(--panel);border:0;color:var(--ink)}
+.stepper .c,.pick button,.cardl,.victim,.tabs button{background:#fff;border-color:var(--line);color:var(--ink)}
+.stepper .c .pm button{background:#f1e7cf}
+.pick button.sel{background:#fff3c4;border-color:#ffb800}
+.tabs button.sel{background:#ffd54a;color:#3a2400}
+.banner{background:linear-gradient(#fffdf6,#fff1cf);border:3px solid #fff;color:var(--ink);box-shadow:0 8px 0 #0002,0 14px 40px #0004}
+.banner span{color:#6b5a44}
+.banner.raid{background:linear-gradient(#ffe5e0,#ffc9bf);border-color:#fff}
+.banner.turn b,.banner.gold b{color:#d98a00}
+.dicetot{position:absolute;background:#fff;color:var(--ink);border:3px solid #ffd54a;text-shadow:none;box-shadow:0 4px 0 #0002;padding:0 14px;border-radius:16px}
+.dicetot.seven{border-color:#ff6b5a;color:#d62f2f}
+.flycard{border:2px solid #fff;box-shadow:0 4px 0 #0002,0 8px 16px #0003;background-color:transparent}
+.floattxt{color:#fff;text-shadow:0 2px 0 #3a2a1a,0 0 6px #3a2a1a}
+.floattxt.gain{color:#ffe066}
+.ri{box-shadow:none;border-radius:3px}
+@media(max-width:899px){
+  #game.on{grid-template-columns:minmax(0,1fr)}
+  #game .side{padding:6px;padding-top:max(6px,env(safe-area-inset-top))}
+  #game .side .logbox,#game .bankrow{display:none}
+  #game .pl{padding:5px 8px;min-width:100px}
+  #game .pl.mine{order:-1;margin-top:0}
+  #game .tools{left:8px;top:8px;gap:6px}
+  #game .tools button{width:38px;height:38px;font-size:17px}
+  #game .tools #zin,#game .tools #zout{display:none}
+  #game .topr{right:8px;top:8px}
+  #game .dicebox{right:8px;bottom:8px;flex-direction:row;gap:6px}
+  #game .dicebox .dpair{gap:5px}
+  #game .dicebox svg{width:40px;height:40px}
+  #game .dicebox .dlab{display:none}
+  #game .dicebox.go .dpair{filter:drop-shadow(0 0 6px #ffd54a)}
+  #game .status{left:8px;right:104px;bottom:8px;justify-content:flex-start}
+  #game .prompt{font-size:13px;padding:8px 12px}
+  #game .tmr{font-size:14px;padding:8px 10px}
+  #game .hud{padding:6px 6px max(8px,env(safe-area-inset-bottom));gap:6px}
+  #game .hand{padding:14px 6px 6px;min-height:0}
+  #game .ab{min-height:70px;width:auto;border-radius:14px;padding:6px 2px}
+  #game .ab svg.pc{width:32px;height:28px}
+  #game .ab .ttl{font-size:10px}
+  #game .ab .left{width:20px;min-width:20px;height:20px;font-size:10px;top:-6px;right:-4px}
+  #game .panel{top:auto;bottom:60px;right:6px;left:6px;width:auto}
+}
 </style>
 </head>
 <body>
@@ -342,14 +478,15 @@ html,body{overflow:hidden;width:100%}
 <section class="screen" id="game">
   <div class="boardwrap" id="bw">
     <svg id="board"></svg>
-    <div class="ovl topl"><span class="chip gold" id="gcode"></span><span class="chip" id="gseason" style="display:none"></span><span class="chip" id="gmarket" style="display:none"></span><span class="chip timer" id="gtimer" style="display:none"></span><span class="chip" id="gbank"></span></div>
-    <div class="ovl zoom"><button id="bmenu" title="Menu">☰</button><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button><button id="zfit" style="font-size:13px" title="Fit board">fit</button></div>
-    <div class="ovl prompt" id="prompt"></div>
+    <div class="ovl tools"><button id="bmenu" title="Menu">⚙️</button><button id="brules" title="How to play">📖</button><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button><button id="zfit" title="Fit board">⤢</button></div>
+    <div class="ovl topr"><span class="chip gold" id="gcode"></span><span class="chip" id="gseason" style="display:none"></span><span class="chip" id="gmarket" style="display:none"></span></div>
+    <div class="ovl dicebox" id="dicebox"></div>
+    <div class="ovl status"><div class="prompt" id="prompt"></div><div class="tmr" id="gtimer" style="display:none"></div></div>
     <div class="panel" id="panel"></div>
   </div>
   <div class="side" id="side">
-    <div class="sideh">Game log</div>
     <div class="logbox" id="log"></div>
+    <div class="bankrow" id="gbank"></div>
     <div class="players" id="players"></div>
   </div>
   <div class="hud">
@@ -361,7 +498,8 @@ html,body{overflow:hidden;width:100%}
 <div class="sheet" id="sheet"><div class="box" id="sheetbox"></div></div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="engine.js?v=7"></script>
-<script src="ui.js?v=7"></script>
+<script src="engine.js?v=8"></script>
+<script src="icons.js?v=8"></script>
+<script src="ui.js?v=8"></script>
 </body>
 </html>

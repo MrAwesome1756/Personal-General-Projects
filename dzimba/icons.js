@@ -1,0 +1,85 @@
+/* Dzimba: simple flat icons for tiles, cards and ports. Drawn in a 40x40 box centred on 0,0. */
+(function () {
+'use strict';
+const I = {};
+const OL = 'stroke="#3a2a1a" stroke-width="1.6" stroke-linejoin="round"';
+// Mopane woodland: two chunky acacia-style trees
+I.woodland = () =>
+  '<g>' +
+  '<rect x="6" y="2" width="3.6" height="12" rx="1.5" fill="#7a4a24" ' + OL + '/>' +
+  '<ellipse cx="7.8" cy="-1" rx="11" ry="6.5" fill="#2f8f3a" ' + OL + '/><ellipse cx="5" cy="-3" rx="5" ry="2.4" fill="#5cc15a"/>' +
+  '<rect x="-9" y="-2" width="4" height="16" rx="1.6" fill="#8a552a" ' + OL + '/>' +
+  '<ellipse cx="-7" cy="-6" rx="13" ry="8" fill="#3aa346" ' + OL + '/><ellipse cx="-10" cy="-9" rx="6" ry="3" fill="#6fd16a"/>' +
+  '</g>';
+// Granite kopje: balancing rocks
+I.kopje = () =>
+  '<g>' +
+  '<ellipse cx="0" cy="11" rx="16" ry="5.5" fill="#8d96a0" ' + OL + '/>' +
+  '<ellipse cx="-2" cy="2" rx="10" ry="6.5" fill="#b3bcc6" ' + OL + '/>' +
+  '<ellipse cx="2" cy="-7.5" rx="7.5" ry="5" fill="#cfd6dd" ' + OL + '/>' +
+  '<ellipse cx="0" cy="-14.5" rx="4.2" ry="3" fill="#e3e8ec" ' + OL + '/>' +
+  '<path d="M-7 0 q3 -2 6 -1 M-1 -9 q2 -1.5 5 -.5" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>' +
+  '</g>';
+// Highveld pasture: a happy Nguni cow face
+I.pasture = () =>
+  '<g>' +
+  '<path d="M-10 -9 Q-17 -12 -17 -18 Q-12 -14 -7 -13 Z M10 -9 Q17 -12 17 -18 Q12 -14 7 -13 Z" fill="#f4ecd8" ' + OL + '/>' +
+  '<ellipse cx="-12" cy="-4" rx="5" ry="3" fill="#fff" ' + OL + ' transform="rotate(-20 -12 -4)"/><ellipse cx="12" cy="-4" rx="5" ry="3" fill="#fff" ' + OL + ' transform="rotate(20 12 -4)"/>' +
+  '<path d="M-9 -10 Q0 -15 9 -10 Q11 2 8 8 Q0 12 -8 8 Q-11 2 -9 -10 Z" fill="#fff" ' + OL + '/>' +
+  '<path d="M1 -13 Q8 -12 8.5 -5 Q4 -3 2 -7 Z" fill="#8a4a24"/><circle cx="-6" cy="-6" r="2.6" fill="#8a4a24"/>' +
+  '<circle cx="-4" cy="-3" r="1.5" fill="#2a1a0a"/><circle cx="4" cy="-3" r="1.5" fill="#2a1a0a"/>' +
+  '<ellipse cx="0" cy="7" rx="8" ry="5.5" fill="#f6a7a7" ' + OL + '/><circle cx="-3" cy="7" r="1.1" fill="#9a4a4a"/><circle cx="3" cy="7" r="1.1" fill="#9a4a4a"/>' +
+  '</g>';
+// Maize fields: a fat cob in its husk
+I.fields = () => {
+  let k = '';
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) k += '<circle cx="' + (-3.2 + c * 3.2) + '" cy="' + (-11 + r * 4) + '" r="1.5" fill="#f7b916"/>';
+  return '<g>' +
+    '<path d="M-3 -16 Q-8 -6 -5 8 Q0 12 5 8 Q8 -6 3 -16 Q0 -19 -3 -16 Z" fill="#ffd84a" ' + OL + '/>' + k +
+    '<path d="M-3 14 Q-16 6 -14 -10 Q-9 -2 -3 2 Z" fill="#5cbf3a" ' + OL + '/>' +
+    '<path d="M3 14 Q16 6 14 -10 Q9 -2 3 2 Z" fill="#4aa82e" ' + OL + '/>' +
+    '<path d="M-2 14 L2 14 L1 18 L-1 18 Z" fill="#4aa82e" ' + OL + '/>' +
+    '</g>';
+};
+// Gold reef: a pile of shiny nuggets
+I.reef = () =>
+  '<g>' +
+  '<path d="M-15 10 L-12 2 L-5 0 L-1 5 L-3 12 Z" fill="#f2b51c" ' + OL + '/>' +
+  '<path d="M2 12 L0 3 L6 -2 L14 1 L15 10 Z" fill="#f7c430" ' + OL + '/>' +
+  '<path d="M-7 1 L-6 -9 L1 -14 L8 -9 L6 -1 L-1 3 Z" fill="#ffd84a" ' + OL + '/>' +
+  '<path d="M-3 -8 L1 -11 L4 -8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>' +
+  '<path d="M13 -12 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2 Z" fill="#fff"/>' +
+  '</g>';
+// Kalahari sands: an aloe with an orange flower spike
+I.sands = () =>
+  '<g>' +
+  '<path d="M0 -6 L0 -17" stroke="#6a8a3a" stroke-width="2"/><ellipse cx="0" cy="-17" rx="2.4" ry="4" fill="#ff7a2a" ' + OL + '/>' +
+  '<path d="M-2 12 Q-16 4 -15 -6 Q-8 2 -2 4 Z M2 12 Q16 4 15 -6 Q8 2 2 4 Z" fill="#7fb04a" ' + OL + '/>' +
+  '<path d="M-3 12 Q-7 0 -4 -10 Q0 -2 0 6 Q0 -2 4 -10 Q7 0 3 12 Z" fill="#94c456" ' + OL + '/>' +
+  '<ellipse cx="0" cy="13" rx="13" ry="2.6" fill="#c9a860" opacity=".7"/>' +
+  '</g>';
+// Victoria Falls: a little rainbow over a splash
+I.falls = () =>
+  '<g>' +
+  '<path d="M-14 4 A14 14 0 0 1 14 4" fill="none" stroke="#ff6b6b" stroke-width="3"/>' +
+  '<path d="M-10.5 4 A10.5 10.5 0 0 1 10.5 4" fill="none" stroke="#ffd84a" stroke-width="3"/>' +
+  '<path d="M-7 4 A7 7 0 0 1 7 4" fill="none" stroke="#5cc15a" stroke-width="3"/>' +
+  '<path d="M-14 9 q3.5 -4 7 0 t7 0 t7 0 t7 0" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>' +
+  '<path d="M-14 14 q3.5 -4 7 0 t7 0 t7 0 t7 0" fill="none" stroke="#e6faff" stroke-width="2.2" stroke-linecap="round"/>' +
+  '</g>';
+I.hidden = () => '<text y="9" font-family="Fredoka" font-weight="700" font-size="26" text-anchor="middle" fill="#f6ecd9">?</text>';
+
+// resources share their tile's icon
+const RT = { timber: 'woodland', stone: 'kopje', cattle: 'pasture', maize: 'fields', gold: 'reef' };
+const TILE = { woodland: '#47a447', kopje: '#a7b1bb', pasture: '#9fd55a', fields: '#f4c53c', reef: '#ec8a3c', sands: '#ead9a6', falls: '#5ccbea', hidden: '#5a4632' };
+const CARD = { timber: '#3e9c44', stone: '#8f9aa6', cattle: '#8fcf4c', maize: '#f2be2c', gold: '#e8812e' };
+I.TILE = TILE; I.CARD = CARD; I.RT = RT;
+I.tile = (t, x, y, s) => '<g transform="translate(' + x + ',' + y + ') scale(' + (s || 1) + ')">' + (I[t] || I.hidden)() + '</g>';
+I.res = (k, x, y, s) => I.tile(RT[k], x, y, s);
+// standalone svg strings (for cards and inline icons)
+I.resSVG = (k, card) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (card ? '-24 -32 48 64' : '-21 -21 42 42') + '">' +
+  (card ? '<rect x="-24" y="-32" width="48" height="64" rx="7" fill="' + CARD[k] + '"/><rect x="-21" y="-29" width="42" height="58" rx="5" fill="#fff" fill-opacity=".22"/>' : '') +
+  I.res(k, 0, card ? -3 : 0, card ? 1.05 : 1) + '</svg>';
+I.resURL = (k, card) => 'data:image/svg+xml;utf8,' + encodeURIComponent(I.resSVG(k, card));
+window.DZI = I;
+})();
