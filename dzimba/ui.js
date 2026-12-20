@@ -28,11 +28,11 @@ $('logo').innerHTML = '<svg width="86" height="96" viewBox="0 0 86 96"><defs><li
 const RULES = '<h2>How to play Dzimba</h2>' +
   '<p>Build homesteads across the land, link them with footpaths, raise Great Enclosures, and be the first to reach the target score (10 by default).</p>' +
   '<h3>The land</h3><ul>' +
-  '<li>🪵 <b>Mopane woodland</b> gives timber, 🪨 <b>granite kopjes</b> give granite, 🐄 <b>highveld pasture</b> gives cattle, 🌽 <b>maize fields</b> give maize, 🪙 <b>gold reefs</b> give gold. The 🏜️ <b>Kalahari sands</b> give nothing.</li>' +
+  '<li>🪵 <b>Mopane woodland</b> gives timber, 🧱 <b>red clay pits</b> give clay (for bricks), 🐄 <b>highveld pasture</b> gives cattle, 🌽 <b>maize fields</b> give maize, 🪨 <b>granite kopjes</b> give granite (to raise Great Enclosures). The 🏜️ <b>Kalahari sands</b> give nothing.</li>' +
   '<li>Every tile has a number. When the dice show that number, every homestead touching the tile collects 1 card, and every Great Enclosure collects 2.</li></ul>' +
   '<h3>Starting out</h3><p>Everyone places a homestead plus a footpath, then everyone places a second pair in reverse order. Your second homestead collects one card from each tile it touches. Homesteads can never sit right next to another building.</p>' +
   '<h3>Your turn</h3><ol><li>Roll the dice. Everyone collects.</li><li>Trade with the bank (4 for 1, or better at a trading post on the shore), or offer a trade to the other players.</li><li>Build, buy Indaba cards, and play one Indaba card.</li><li>End your turn.</li></ol>' +
-  '<h3>What things cost</h3><ul><li><b>Footpath</b> (0 points): 🪵 🪨</li><li><b>Homestead</b> (1 point): 🪵 🪨 🐄 🌽. It must sit on one of your footpaths.</li><li><b>Great Enclosure</b> (2 points, replaces a homestead): 🌽🌽 🪙🪙🪙</li><li><b>Indaba card</b>: 🐄 🌽 🪙</li></ul>' +
+  '<h3>What things cost</h3><ul><li><b>Footpath</b> (0 points): 🪵 🧱</li><li><b>Homestead</b> (1 point): 🪵 🧱 🐄 🌽. It must sit on one of your footpaths.</li><li><b>Great Enclosure</b> (2 points, replaces a homestead): 🌽🌽 🪨🪨🪨</li><li><b>Indaba card</b>: 🐄 🌽 🪨</li></ul>' +
   '<h3>Rolling a 7: the baboons</h3><p>Anyone holding more than 7 cards (you can change this limit) gives half to the baboons (rounded down). Then the roller moves the 🐒 troop to a new tile. That tile stops producing, and the roller takes one random card from a player with a building on it.</p>' +
   '<h3>Indaba cards</h3><ul><li><b>Ranger</b>: move the baboons and steal, like a 7. You can play it before you roll.</li><li><b>Nhimbe work party</b>: 2 free footpaths.</li><li><b>Good harvest</b>: take any 2 cards from the bank.</li><li><b>Market day</b>: name a resource, and everyone gives you all of theirs.</li><li><b>Landmark</b>: a secret 1 point.</li></ul>' +
   '<p>You can play one card per turn, but not the turn you buy it.</p>' +
@@ -243,6 +243,12 @@ function renderLobby(v) {
   const row = si => {
     let ctl;
     if (si.type === 'bool') ctl = '<label class="switch"><input type="checkbox" data-set="' + si.k + '"' + (S[si.k] ? ' checked' : '') + (host ? '' : ' disabled') + '><span></span></label>';
+    else if (si.k === 'turnSeconds') {
+      const T = [[0, 'No timer'], [30, '30 seconds'], [45, '45 seconds'], [60, '1 minute'], [90, '1.5 minutes'], [120, '2 minutes'], [180, '3 minutes'], [240, '4 minutes'], [300, '5 minutes'], [600, '10 minutes']];
+      const v0 = S.turnSeconds, preset = T.some(o => o[0] === v0);
+      ctl = '<div class="tsel"><select data-tsel' + (host ? '' : ' disabled') + '>' + T.map(o => '<option value="' + o[0] + '"' + (o[0] === v0 ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '<option value="custom"' + (preset ? '' : ' selected') + '>Custom…</option></select>' +
+        (preset ? '' : '<input type="number" inputmode="numeric" data-set="turnSeconds" min="10" max="900" value="' + v0 + '"' + (host ? '' : ' disabled') + '> <span class="mut small">sec</span>') + '</div>';
+    }
     else if (si.type === 'num') ctl = '<input type="number" inputmode="numeric" data-set="' + si.k + '" min="' + si.min + '" max="' + si.max + '" value="' + S[si.k] + '"' + (host ? '' : ' disabled') + '>';
     else ctl = '<select data-set="' + si.k + '"' + (host ? '' : ' disabled') + '>' + si.opts.map(o => '<option value="' + o[0] + '"' + (S[si.k] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
     return '<div>' + si.label + '</div><div>' + ctl + '</div>';
@@ -252,6 +258,7 @@ function renderLobby(v) {
     '<details id="moresets" style="grid-column:1/-1"' + (open ? ' open' : '') + '><summary style="cursor:pointer;font-weight:800;color:var(--gold);padding:8px 0">More house rules ▸</summary><div class="set">' + E.SETTING_INFO.filter(si => !KEY.includes(si.k)).map(row).join('') + '</div></details>';
 }
 document.addEventListener('change', e => {
+  if (e.target.matches && e.target.matches('[data-tsel]')) { const v = e.target.value; send({ t: 'settings', v: { turnSeconds: v === 'custom' ? 75 : Number(v) } }); e.target.blur(); return; }
   const k = e.target.dataset && e.target.dataset.set; if (!k) return;
   const val = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? Number(e.target.value) : e.target.value;
   send({ t: 'settings', v: { [k]: val } });
@@ -275,12 +282,12 @@ const ART = 'art/';
 const COIN = '<span class="coin"></span>';
 const RURL = {}, CURL = {}; RES.forEach(k => { RURL[k] = DZI.resURL(k); CURL[k] = DZI.resURL(k, true); });
 const ic = k => '<img class="ri" src="' + RURL[k] + '" alt=""' + RI[k].name + '" title="' + RI[k].name + '">';
-const EMO = { '🪵': 'timber', '🪨': 'stone', '🐄': 'cattle', '🌽': 'maize', '🪙': 'gold' };
+const EMO = { '🪵': 'timber', '🧱': 'clay', '🐄': 'cattle', '🌽': 'maize', '🪨': 'granite' };
 const LOGI = { '🎲': 'die', '🐒': 'baboon', '🏆': 'trophy', '🛡️': 'ranger', '🛤️': 'nhimbe', '🌾': 'harvest', '🧺': 'marketday', '💰': 'marketday', '🏛️': 'landmark', '🌉': 'falls' };
 Object.assign(LOGI, { '📖': 'book', '⚙️': 'gear', '📜': 'ranger', '🤝': 'marketday' });
-const iconize = (html, px) => html.replace(/🪵|🪨|🐄|🌽|🪙/gu, m => ic(EMO[m])).replace(/🎲|🐒|🏆|🛡️|🛤️|🌾|🧺|💰|🏛️|🌉|📖|⚙️/gu, m => DZI.svg(LOGI[m], px || 16)).replace(/🔊 |🔇 |🚪 |🔁 |🌦️ |✅ |⬜ |📜 |🤝 /gu, '');
+const iconize = (html, px) => html.replace(/🪵|🧱|🐄|🌽|🪨/gu, m => ic(EMO[m])).replace(/🎲|🐒|🏆|🛡️|🛤️|🌾|🧺|💰|🏛️|🌉|📖|⚙️/gu, m => DZI.svg(LOGI[m], px || 16)).replace(/🔊 |🔇 |🚪 |🔁 |🌦️ |✅ |⬜ |📜 |🤝 /gu, '');
 const fmtHTML = r => RES.filter(k => r[k]).map(k => r[k] + ' ' + ic(k)).join(' ') || 'nothing';
-const RES_DOT = { timber: '#3f7f34', stone: '#9a958d', cattle: '#f2efe6', maize: '#f2c230', gold: '#e0a50b' };
+const RES_DOT = { timber: '#3f7f34', clay: '#c8553d', cattle: '#f2efe6', maize: '#f2c230', granite: '#9a958d' };
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255;
   const m = c => Math.max(0, Math.min(255, Math.round(f > 0 ? c + (255 - c) * f : c * (1 + f))));
@@ -293,8 +300,8 @@ function svgRes(k, x, y, size) { return DZI.res(k, x, y - size * .35, size / 26)
 
 /* ---------- board (2.5D: tiles tilted back, pieces standing up) ---------- */
 const S = 60, K = 1, D = 6; // hex radius, vertical squash, tile thickness
-const TCOL = { woodland: '#1f7a1f', kopje: '#6f7f95', pasture: '#8fd53a', fields: '#ffc21a', reef: '#d9651e', sands: '#efd6a4', falls: '#3cc4e6', hidden: '#3b2c1c' };
-const TICON = { woodland: '🌳', kopje: '🪨', pasture: '🐄', fields: '🌽', reef: '⛏️', sands: '🏜️', falls: '🌈', hidden: '❔' };
+const TCOL = { woodland: '#1f7a1f', kopje: '#6f7f95', pasture: '#8fd53a', fields: '#ffc21a', pits: '#c8553d', sands: '#efd6a4', falls: '#3cc4e6', hidden: '#3b2c1c' };
+const TICON = { woodland: '🌳', kopje: '🧱', pasture: '🐄', fields: '🌽', pits: '🧱', sands: '🏜️', falls: '🌈', hidden: '❔' };
 let vb = null, vbKey = null, mode = null, lastTurnKey = null, tradeOpen = false;
 const P = (x, y) => [x * S, y * S * K];
 const pt = (x, y) => { const p = P(x, y); return p[0].toFixed(1) + ',' + p[1].toFixed(1); };
@@ -536,7 +543,7 @@ function renderGame(v) {
   const me = v.me, my = v.players[me], T = v.turn || {};
   const myTurn = v.phase === 'play' && T.p === me;
   if (!myTurn || T.sub || !T.rolled) mode = null;
-  if (!myTurn || !T.rolled || T.sub || T.offer) tradeOpen = false;
+  if (!myTurn || !T.rolled || T.sub) tradeOpen = false;
   const tk = v.phase + ':' + (T.n || 0) + ':' + T.p;
   if (tk !== lastTurnKey) { if (lastTurnKey && ((v.phase === 'play' && T.p === me) || (v.phase === 'setup' && v.setup.order[v.setup.i] === me))) buzz([60, 40, 60]); lastTurnKey = tk; }
   $('gcode').textContent = 'Room ' + v.code + (v.phase === 'play' ? ' · Round ' + (v.round || 1) + ' · first to ' + v.settings.vpToWin : v.phase === 'setup' ? ' · Setup' : '');
@@ -617,18 +624,20 @@ function slotCards(r, side) {
 function renderPanel(v) {
   const T = v.turn || {}, o = T.offer, me = v.me, el = $('panel');
   if (v.phase !== 'play') { el.innerHTML = ''; return; }
+  el.classList.remove('mine');
   if (o) {
     const from = v.players[T.p];
-    if (T.p === me) {
+    if (T.p === me && !tradeOpen) { tradeOpen = true; pickState = { kind: 'trade', give: Object.assign(zero(), o.give), get: Object.assign(zero(), o.get) }; }
+    if (T.p === me && false) {
       el.innerHTML = '<h4>Your offer<button class="x" id="ocancel" title="Cancel">✕</button></h4><div class="row small mut">You give</div><div class="slots">' + slotCards(o.give, 'x') + '</div><div class="row small mut">You get</div><div class="slots">' + slotCards(o.get, 'x') + '</div>' +
         '<div class="resp">' + v.players.map((p, i) => i === me ? '' : (o.resp[i] === 'yes' ? '<button class="btn grn" data-acc="' + i + '">✅ Trade with ' + esc(p.name) + '</button>' : '<span class="chip">' + esc(p.name) + ' ' + (o.resp[i] === 'no' ? '❌' : '⏳') + '</span>')).join('') + '</div>' +
         (v.players.every((p, i) => i === me || o.resp[i] === 'no') ? '<div class="nobit">Nobody bit. <button class="btn" id="ocancel">Try the bank instead</button></div>' : '');
-    } else {
+    } else if (T.p !== me) {
       const r = o.resp[me];
       el.innerHTML = '<h4>' + esc(from.name) + ' wants to trade</h4><div class="row small mut">You get</div><div class="slots">' + slotCards(o.give, 'x') + '</div><div class="row small mut">You give</div><div class="slots">' + slotCards(o.get, 'x') + '</div>' +
         '<div class="prow">' + (r === 'yes' ? '<span class="chip">You accepted. Waiting for ' + esc(from.name) + '…</span>' : (E.canAfford(v.players[me].res, o.get) ? '<button class="btn grn" data-resp="1">Accept</button>' : '<button class="btn" disabled>Need ' + RES.filter(k => (o.get[k] || 0) > v.players[me].res[k]).map(k => ((o.get[k] || 0) - v.players[me].res[k]) + ' ' + ic(k)).join(' ') + '</button>')) + (r === 'no' ? '<span class="chip">You declined</span>' : '<button class="btn red" data-resp="0">Decline</button>') + '</div>';
+      return;
     }
-    return;
   }
   if (T.sub === 'nhimbe' && T.p === me) { el.innerHTML = '<h4>' + DZI.svg('nhimbe', 22) + ' Nhimbe work party</h4><div class="mut small" style="margin-bottom:8px">Tap glowing edges for ' + T.nhimbe + ' more free footpath' + (T.nhimbe > 1 ? 's' : '') + '.</div><div class="prow"><button class="btn" id="nhdone">Done</button></div>'; return; }
   if (!tradeOpen) { el.innerHTML = ''; return; }
@@ -639,25 +648,29 @@ function renderPanel(v) {
   let hint = '';
   if (gk.length === 1 && !bankOK) { const need = rates[gk[0]] * Math.max(1, wN) - ps.give[gk[0]]; const can = Math.floor(ps.give[gk[0]] / rates[gk[0]]); hint = !wN ? 'Now tap what you want above. The bank gives 1 for every ' + rates[gk[0]] + ' ' + ic(gk[0]) : need > 0 ? 'Add ' + need + ' more ' + ic(gk[0]) + ' to trade with the bank' : 'For ' + ps.give[gk[0]] + ' ' + ic(gk[0]) + ' the bank gives you ' + can + ' card' + (can > 1 ? 's' : '') + ': pick ' + (can - wN) + ' more above'; }
   else if (gk.length > 1) hint = 'The bank only takes one kind of card at a time';
-  el.innerHTML = '<h4>Trade<button class="x" id="tclose" title="Close">✕</button></h4>' +
+  const mine = o && T.p === me, same = mine && RES.every(k => (o.give[k] || 0) === ps.give[k] && (o.get[k] || 0) === ps.get[k]);
+  const replies = mine ? '<div class="resp">' + v.players.map((p, i) => i === me ? '' : (o.resp[i] === 'yes' ? '<button class="btn grn" data-acc="' + i + '">Trade with ' + esc(p.name) + '</button>' : '<span class="chip">' + esc(p.name) + ' ' + (o.resp[i] === 'no' ? '✕' : '…') + '</span>')).join('') + '</div>' +
+    (v.players.every((p, i) => i === me || o.resp[i] === 'no') ? '<div class="nobit">Nobody bit. Change the cards below and send it again, or try the bank.</div>' : '') : '';
+  el.classList.add('mine');
+  el.innerHTML = '<h4>' + (mine ? 'Your offer is out' : 'Trade') + '<button class="x" id="tclose" title="Close">✕</button></h4>' + replies +
     '<div class="row small mut">You give: tap cards in your hand (tap here to take back)</div><div class="slots">' + (gN ? slotCards(ps.give, 'give') : '<span class="empty">Nothing yet</span>') + '</div>' +
     '<div class="row small mut">You want</div><div class="getrow">' + RES.map(k => '<button data-want="' + k + '" title="' + RI[k].name + '">' + ic(k) + '</button>').join('') + '</div>' +
     '<div class="slots">' + (wN ? slotCards(ps.get, 'get') : '<span class="empty">Tap above to choose</span>') + '</div>' +
-    '<div class="prow"><button class="btn pri" id="sendoffer"' + (gN && wN ? '' : ' disabled') + '>Offer to players</button>' +
+    '<div class="prow"><button class="btn pri" id="sendoffer"' + (gN && wN && !same ? '' : ' disabled') + '>' + (mine ? (same ? 'Offer sent' : 'Send updated offer') : 'Offer to players') + '</button>' +
     '<button class="btn grn" id="banktrade"' + (bankOK ? '' : ' disabled') + ' title="Your rates: ' + RES.map(k => RI[k].name + ' ' + rates[k] + ':1').join(', ') + '">Bank ' + (gk.length === 1 ? rates[gk[0]] + ':1' : '') + '</button></div>' +
-    (hint ? '<div class="small" style="margin-top:6px;color:#ffd84a">' + hint + '</div>' : '') + '<div class="mut small" style="margin-top:6px">Bank rates: ' + RES.map(k => ic(k) + ' ' + rates[k] + ':1').join(' · ') + '</div>';
+    (hint ? '<div class="small" style="margin-top:6px;color:#9a5a00;font-weight:700">' + hint + '</div>' : '') + '<div class="mut small" style="margin-top:6px">Bank rates: ' + RES.map(k => ic(k) + ' ' + rates[k] + ':1').join(' · ') + '</div>';
 }
 $('panel').addEventListener('click', e => {
   if (!view) return;
-  const a = e.target.closest('[data-acc]'); if (a) return send({ t: 'acceptOffer', with: +a.dataset.acc });
+  const a = e.target.closest('[data-acc]'); if (a) { tradeOpen = false; pickState = null; return send({ t: 'acceptOffer', with: +a.dataset.acc }); }
   const r = e.target.closest('[data-resp]'); if (r) return send({ t: 'respond', accept: r.dataset.resp === '1' });
   if (e.target.closest('#ocancel')) return send({ t: 'cancelOffer' });
-  if (e.target.closest('#tclose')) { tradeOpen = false; renderGame(view); return; }
+  if (e.target.closest('#tclose')) { const o = view.turn && view.turn.offer; tradeOpen = false; pickState = null; if (o && view.turn.p === view.me) send({ t: 'cancelOffer' }); renderGame(view); return; }
   if (e.target.closest('#nhdone')) { send({ t: 'nhimbeDone' }); return; }
   const w = e.target.closest('[data-want]'); if (w) { pickState.get[w.dataset.want]++; pickState.give[w.dataset.want] = 0; renderGame(view); return; }
   const s = e.target.closest('[data-slot]');
   if (s) { const [side, k] = s.dataset.slot.split(':'); if (side !== 'x' && pickState[side][k] > 0) { pickState[side][k]--; renderGame(view); } return; }
-  if (e.target.closest('#sendoffer')) { send({ t: 'offer', give: pickState.give, get: pickState.get }); tradeOpen = false; return; }
+  if (e.target.closest('#sendoffer')) { send({ t: 'offer', give: Object.assign({}, pickState.give), get: Object.assign({}, pickState.get) }); return; }
   if (e.target.closest('#banktrade')) {
     const gk = RES.find(k => pickState.give[k]), wk = RES.find(k => pickState.get[k]), n = pickState.get[wk];
     send({ t: 'bank', give: gk, get: wk, n }); pickState = { kind: 'trade', give: zero(), get: zero() }; renderGame(view);
@@ -701,10 +714,10 @@ function renderActions(v) {
   const left = k => lim ? Math.max(0, lim[k] - used[k]) : '';
   const badge = n => n === '' ? '' : '<b class="left">' + n + '</b>';
   h += btn('trade', UIC.trade + '<span class="ttl">Trade</span>', 'Trade with players or the bank', myTurn && T.rolled, tradeOpen ? 'sel' : '', why());
-  h += btn('buy', UIC.card + '<span class="ttl">Indaba</span>' + costDots(E.COST.card, my && my.res) + badge(v.deck), 'Buy an Indaba card: cattle, maize, gold', myTurn && T.rolled && can(E.COST.card) && v.deck > 0, '', v.deck > 0 ? why(E.COST.card) : 'The Indaba deck is empty');
-  h += btn('path', pieceIcon('path', col) + '<span class="ttl">Path</span>' + costDots(E.COST.path, my && my.res) + badge(left('path')), 'Footpath: timber, granite', myTurn && T.rolled && can(E.COST.path) && L.path.length && used.path < lim.path, '', why(E.COST.path, L.path.length, used && lim.path - used.path, 'footpath'));
-  h += btn('home', pieceIcon('home', col) + '<span class="ttl">Home</span>' + costDots(E.COST.home, my && my.res) + badge(left('home')), 'Homestead (1 pt): timber, granite, cattle, maize', myTurn && T.rolled && can(E.COST.home) && L.home.length && used.home < lim.home, '', why(E.COST.home, L.home.length, used && lim.home - used.home, 'homestead'));
-  h += btn('encl', pieceIcon('encl', col) + '<span class="ttl">Enclosure</span>' + costDots(E.COST.encl, my && my.res) + badge(left('encl')), 'Great Enclosure (2 pts): 2 maize, 3 gold', myTurn && T.rolled && can(E.COST.encl) && L.encl.length && used.encl < lim.encl, '', why(E.COST.encl, L.encl.length, used && lim.encl - used.encl, 'Great Enclosure'));
+  h += btn('buy', UIC.card + '<span class="ttl">Indaba</span>' + costDots(E.COST.card, my && my.res) + badge(v.deck), 'Buy an Indaba card: cattle, maize, granite', myTurn && T.rolled && can(E.COST.card) && v.deck > 0, '', v.deck > 0 ? why(E.COST.card) : 'The Indaba deck is empty');
+  h += btn('path', pieceIcon('path', col) + '<span class="ttl">Path</span>' + costDots(E.COST.path, my && my.res) + badge(left('path')), 'Footpath: timber, clay', myTurn && T.rolled && can(E.COST.path) && L.path.length && used.path < lim.path, '', why(E.COST.path, L.path.length, used && lim.path - used.path, 'footpath'));
+  h += btn('home', pieceIcon('home', col) + '<span class="ttl">Home</span>' + costDots(E.COST.home, my && my.res) + badge(left('home')), 'Homestead (1 pt): timber, clay, cattle, maize', myTurn && T.rolled && can(E.COST.home) && L.home.length && used.home < lim.home, '', why(E.COST.home, L.home.length, used && lim.home - used.home, 'homestead'));
+  h += btn('encl', pieceIcon('encl', col) + '<span class="ttl">Enclosure</span>' + costDots(E.COST.encl, my && my.res) + badge(left('encl')), 'Great Enclosure (2 pts): 2 maize, 3 granite', myTurn && T.rolled && can(E.COST.encl) && L.encl.length && used.encl < lim.encl, '', why(E.COST.encl, L.encl.length, used && lim.encl - used.encl, 'Great Enclosure'));
   if (v.settings.mod_falls && v.bridge == null && myTurn && T.rolled && can(E.COST.bridge)) h += btn('bridge', DZI.tile('falls', 0, 0, 1).replace(/^/, '<svg class="pc" viewBox="-20 -20 40 40">') + '</svg><span class="ttl">Bridge</span>' + costDots(E.COST.bridge, my && my.res), 'Falls Bridge (2 pts)', true);
   const rollable = myTurn && !T.rolled;
   h += btn('end', (rollable ? UIC.dice : myTurn ? UIC.next : UIC.wait) + '<span class="ttl">' + (rollable ? 'Roll' : myTurn ? 'End turn' : 'Waiting') + '</span>', rollable ? 'Roll the dice' : 'End your turn', myTurn, myTurn ? (rollable ? 'go' : 'end') : '', why());
@@ -783,10 +796,10 @@ function stepperHTML(have, sel, max) {
   return '<div class="stepper">' + RES.map(k => '<div class="c"><div class="i">' + ic(k) + '</div><div class="n">' + sel[k] + '</div>' + (have ? '<div class="have">have ' + have[k] + '</div>' : '') +
     '<div class="pm"><button data-pm="' + k + ':-1">−</button><button data-pm="' + k + ':1">+</button></div></div>').join('') + '</div>';
 }
-function zero() { return { timber: 0, stone: 0, cattle: 0, maize: 0, gold: 0 }; }
+function zero() { return { timber: 0, clay: 0, cattle: 0, maize: 0, granite: 0 }; }
 function cardsSheet(v) {
   const my = v.players[v.me], T = v.turn;
-  if (!my.cards || !my.cards.length) { openSheet('cards', '<h2>Indaba cards</h2><p class="mut">You have no Indaba cards yet. Buy one for 🐄 🌽 🪙.</p><button class="btn big" data-close>Close</button>'); return; }
+  if (!my.cards || !my.cards.length) { openSheet('cards', '<h2>Indaba cards</h2><p class="mut">You have no Indaba cards yet. Buy one for 🐄 🌽 🪨.</p><button class="btn big" data-close>Close</button>'); return; }
   const icons = { ranger: '🛡️', nhimbe: '🛤️', harvest: '🌾', marketday: '🧺', landmark: '🏛️' };
   openSheet('cards', '<h2>Your Indaba cards</h2>' + my.cards.map(c => {
     const fresh = c.t === T.n && !v.settings.cardsSameTurn;
@@ -1052,7 +1065,7 @@ function runFx(prev, v) {
       gains.forEach((g, gi) => {
         for (let j = 0; j < g.n; j++) {
           const from = hexScreen(view, g.h), to = playerSpot(view, g.p, g.k), delay = 80 + (gi * 2 + j) * 80;
-          flyCard(from, to, g.k, { delay, done: () => { SND.play(g.k === 'gold' ? 'coin' : 'card'); if (g.p === me) { if (handHold) { handHold[g.k]++; renderHand(view); } const el = document.querySelector('.hand [data-rc="' + g.k + '"]'); bump(el); const c = elCenter(el); if (c) floatText({ x: c.x, y: c.y - 40 }, '+1', 'gain'); } else bump(document.querySelectorAll('#players .pl .vpb')[g.p] && document.querySelectorAll('#players .pl .ava')[g.p]); } });
+          flyCard(from, to, g.k, { delay, done: () => { SND.play('card'); if (g.p === me) { if (handHold) { handHold[g.k]++; renderHand(view); } const el = document.querySelector('.hand [data-rc="' + g.k + '"]'); bump(el); const c = elCenter(el); if (c) floatText({ x: c.x, y: c.y - 40 }, '+1', 'gain'); } else bump(document.querySelectorAll('#players .pl .vpb')[g.p] && document.querySelectorAll('#players .pl .ava')[g.p]); } });
         }
         if (g.p === me) mine[g.k] = (mine[g.k] || 0) + g.n;
       });

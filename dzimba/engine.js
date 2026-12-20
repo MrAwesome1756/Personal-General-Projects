@@ -10,31 +10,31 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i +
 const clone = o => JSON.parse(JSON.stringify(o));
 
 /* ---------------- content ---------------- */
-const RES = ['timber', 'stone', 'cattle', 'maize', 'gold'];
+const RES = ['timber', 'clay', 'cattle', 'maize', 'granite'];
 E.RES = RES;
 E.RES_INFO = {
   timber: { name: 'Timber', icon: '🪵', color: '#2f6b2a' },
-  stone: { name: 'Granite', icon: '🪨', color: '#8b8f96' },
+  clay: { name: 'Clay', icon: '🧱', color: '#c8553d' },
   cattle: { name: 'Cattle', icon: '🐄', color: '#9bc45a' },
   maize: { name: 'Maize', icon: '🌽', color: '#e8b923' },
-  gold: { name: 'Gold', icon: '🪙', color: '#c9822b' }
+  granite: { name: 'Granite', icon: '🪨', color: '#8b8f96' }
 };
 E.TERRAIN = {
   woodland: { name: 'Mopane woodland', res: 'timber' },
-  kopje: { name: 'Granite kopje', res: 'stone' },
+  kopje: { name: 'Granite kopje', res: 'granite' },
   pasture: { name: 'Highveld pasture', res: 'cattle' },
   fields: { name: 'Maize fields', res: 'maize' },
-  reef: { name: 'Gold reef', res: 'gold' },
+  pits: { name: 'Red clay pits', res: 'clay' },
   sands: { name: 'Kalahari sands', res: null },
   falls: { name: 'Mosi-oa-Tunya (Victoria Falls)', res: null }
 };
-const TERRAIN_FOR = { timber: 'woodland', stone: 'kopje', cattle: 'pasture', maize: 'fields', gold: 'reef' };
+const TERRAIN_FOR = { timber: 'woodland', clay: 'pits', cattle: 'pasture', maize: 'fields', granite: 'kopje' };
 E.COST = {
-  path: { timber: 1, stone: 1 },
-  home: { timber: 1, stone: 1, cattle: 1, maize: 1 },
-  encl: { maize: 2, gold: 3 },
-  card: { cattle: 1, maize: 1, gold: 1 },
-  bridge: { timber: 2, stone: 2, gold: 1 }
+  path: { timber: 1, clay: 1 },
+  home: { timber: 1, clay: 1, cattle: 1, maize: 1 },
+  encl: { maize: 2, granite: 3 },
+  card: { cattle: 1, maize: 1, granite: 1 },
+  bridge: { timber: 2, clay: 2, granite: 1 }
 };
 E.BUILD_NAME = { path: 'Footpath', home: 'Homestead', encl: 'Great Enclosure', card: 'Indaba card', bridge: 'Falls Bridge' };
 E.CARDS = {
@@ -51,7 +51,7 @@ E.SEASONS = {
   normal: { name: 'Ordinary season', text: 'Nothing unusual this round.' },
   rains: { name: 'Good rains', text: 'Maize fields and pasture give double this round.' },
   drought: { name: 'Drought', text: 'Maize fields and pasture give nothing this round.' },
-  goldrush: { name: 'Gold rush', text: 'Gold reefs give 1 extra per building this round.' },
+  goldrush: { name: 'Brick-making season', text: 'Clay pits give 1 extra per building this round.' },
   fire: { name: 'Veld fire', text: 'Mopane woodland gives nothing this round.' },
   festival: { name: 'Harvest festival', text: 'Everyone gets 1 maize from the bank now.' }
 };
@@ -82,7 +82,7 @@ E.SETTING_INFO = [
   { k: 'startBonus', label: 'Extra starting resources', type: 'sel', opts: [['none', 'None'], ['one', '1 of each'], ['two', '2 of each']] },
   { k: 'setupResources', label: 'Starting homesteads collect from', type: 'sel', opts: [['second', 'Second homestead only'], ['both', 'Both homesteads'], ['none', 'Neither']] },
   { k: 'fairDice', label: 'Fair dice (a shuffled deck of all 36 rolls)', type: 'bool' },
-  { k: 'turnSeconds', label: 'Turn timer in seconds (0 = off)', type: 'num', min: 0, max: 600 },
+  { k: 'turnSeconds', label: 'Time per turn', type: 'num', min: 0, max: 900 },
   { k: 'pieceLimits', label: 'Piece limits', type: 'sel', opts: [['standard', '15 paths, 5 homesteads, 4 enclosures'], ['more', '20 paths, 7 homesteads, 5 enclosures'], ['none', 'Unlimited']] },
   { k: 'routeMin', label: 'Footpaths needed for Longest Trade Route', type: 'num', min: 3, max: 10 },
   { k: 'rangersMin', label: 'Rangers needed for Strongest Rangers', type: 'num', min: 2, max: 6 },
@@ -90,8 +90,8 @@ E.SETTING_INFO = [
   { k: 'deckSize', label: 'Indaba deck', type: 'sel', opts: [['auto', 'Sized to the map'], ['standard', '25 cards'], ['double', '50 cards']] }
 ];
 E.MODULES = [
-  { k: 'mod_seasons', name: 'Rainy & dry seasons', text: 'A season card is drawn every round: good rains, drought, gold rush, veld fire or a harvest festival.' },
-  { k: 'mod_falls', name: 'Victoria Falls', text: 'Mosi-oa-Tunya sits on the map. Anyone with a building on it can build the Falls Bridge (2 timber, 2 granite, 1 gold) for 2 points. Only one bridge exists.' },
+  { k: 'mod_seasons', name: 'Rainy & dry seasons', text: 'A season card is drawn every round: good rains, drought, brick-making season, veld fire or a harvest festival.' },
+  { k: 'mod_falls', name: 'Victoria Falls', text: 'Mosi-oa-Tunya sits on the map. Anyone with a building on it can build the Falls Bridge (2 timber, 2 clay, 1 granite) for 2 points. Only one bridge exists.' },
   { k: 'mod_safari', name: 'Big Five safari', text: 'Lion, leopard, elephant, rhino and buffalo hide on 5 tiles. Build next to them to spot them: 3 kinds = 1 point, all 5 = 2 points.' },
   { k: 'mod_fog', name: 'Unexplored land', text: 'The outer ring starts face down and gives nothing until someone builds next to it. The explorer gets 1 of what it grows.' },
   { k: 'mod_market', name: 'Musika market', text: 'Bank prices move every round: one resource trades 2-for-1 and another 3-for-1.' }
@@ -144,7 +144,7 @@ E.makeBoard = function (s) {
   const N = hexes.length;
   // terrain mix
   const deserts = Math.max(1, Math.round(N / 19));
-  const base = [['woodland', 4], ['kopje', 3], ['pasture', 4], ['fields', 4], ['reef', 3]];
+  const base = [['woodland', 4], ['kopje', 3], ['pasture', 4], ['fields', 4], ['pits', 3]];
   const rest = N - deserts - (s.mod_falls ? 1 : 0);
   const quotas = base.map(([t, w]) => ({ t, exact: rest * w / 18 }));
   quotas.forEach(o => { o.n = Math.floor(o.exact); o.rem = o.exact - o.n; });
@@ -212,7 +212,7 @@ E.makeBoard = function (s) {
 E.newState = function (code) {
   return { v: 1, code, phase: 'lobby', hostPid: null, players: [], settings: Object.assign({}, E.DEFAULTS), log: [], seq: 0 };
 };
-const emptyRes = () => ({ timber: 0, stone: 0, cattle: 0, maize: 0, gold: 0 });
+const emptyRes = () => ({ timber: 0, clay: 0, cattle: 0, maize: 0, granite: 0 });
 const total = r => RES.reduce((a, k) => a + (r[k] || 0), 0);
 E.total = total;
 function log(s, text, p) { s.log.push({ i: ++s.seq, text, p: p == null ? null : p }); if (s.log.length > 80) s.log.shift(); }
@@ -404,7 +404,7 @@ function produce(s, roll) {
     if (s.season === 'rains' && (res === 'maize' || res === 'cattle')) mult = 2;
     if (s.season === 'drought' && (res === 'maize' || res === 'cattle')) mult = 0;
     if (s.season === 'fire' && res === 'timber') mult = 0;
-    if (s.season === 'goldrush' && res === 'gold') extra = 1;
+    if (s.season === 'goldrush' && res === 'clay') extra = 1;
     t.hexV[hi].forEach(v => { const b = s.buildings[v]; if (b) { const n = ((b.k === 'encl' ? 2 : 1) * mult) + (mult ? extra : 0); want[b.p][res] += n; if (n) flows.push({ p: b.p, h: hi, v: +v, k: res, n }); } });
   });
   const got = [];
@@ -727,19 +727,19 @@ function playAct(s, me, a) {
       const k = a.k, lim = limits(s), used = piecesUsed(s, me);
       if (k === 'path') {
         const e = num(a.at, -1);
-        if (!E.canAfford(pl.res, E.COST.path)) return 'A footpath costs 1 🪵 and 1 🪨.';
+        if (!E.canAfford(pl.res, E.COST.path)) return 'A footpath costs 1 🪵 and 1 🧱.';
         if (used.path >= lim.path) return 'You have no footpaths left.';
         if (!E.canPath(s, me, e)) return 'Footpaths must connect to your network.';
         pay(s, me, E.COST.path); placePath(s, me, e); log(s, pl.name + ' built a footpath.', me);
       } else if (k === 'home') {
         const v = num(a.at, -1);
-        if (!E.canAfford(pl.res, E.COST.home)) return 'A homestead costs 🪵 🪨 🐄 🌽.';
+        if (!E.canAfford(pl.res, E.COST.home)) return 'A homestead costs 🪵 🧱 🐄 🌽.';
         if (used.home >= lim.home) return 'You have no homesteads left. Upgrade one to a Great Enclosure.';
         if (!E.canHome(s, me, v, false)) return 'Homesteads need a free corner on your footpath, with no building next to it.';
         pay(s, me, E.COST.home); placeHome(s, me, v); log(s, pl.name + ' built a homestead.', me);
       } else if (k === 'encl') {
         const v = num(a.at, -1);
-        if (!E.canAfford(pl.res, E.COST.encl)) return 'A Great Enclosure costs 2 🌽 and 3 🪙.';
+        if (!E.canAfford(pl.res, E.COST.encl)) return 'A Great Enclosure costs 2 🌽 and 3 🪨.';
         if (used.encl >= lim.encl) return 'You have no Great Enclosures left.';
         const b = s.buildings[v];
         if (!b || b.p !== me || b.k !== 'home') return 'Upgrade one of your own homesteads.';
@@ -749,7 +749,7 @@ function playAct(s, me, a) {
         const fi = s.board.hexes.findIndex(h => h.t === 'falls');
         const touch = topoOf(s).hexV[fi].some(v => s.buildings[v] && s.buildings[v].p === me);
         if (!touch) return 'You need a building on the Falls first.';
-        if (!E.canAfford(pl.res, E.COST.bridge)) return 'The bridge costs 2 🪵, 2 🪨 and 1 🪙.';
+        if (!E.canAfford(pl.res, E.COST.bridge)) return 'The bridge costs 2 🪵, 2 🧱 and 1 🪨.';
         pay(s, me, E.COST.bridge); s.bridge = me; log(s, '🌉 ' + pl.name + ' built the Falls Bridge (+2 points)!', me);
       } else return 'Unknown build.';
       updateAwards(s); checkWin(s); return null;
@@ -757,7 +757,7 @@ function playAct(s, me, a) {
     case 'buyCard': {
       if (!T.rolled) return 'Roll first.';
       if (!s.deck.length) return 'The Indaba deck is empty.';
-      if (!E.canAfford(pl.res, E.COST.card)) return 'An Indaba card costs 🐄 🌽 🪙.';
+      if (!E.canAfford(pl.res, E.COST.card)) return 'An Indaba card costs 🐄 🌽 🪨.';
       pay(s, me, E.COST.card);
       const k = s.deck.pop();
       pl.cards.push({ k, t: T.n, name: k === 'landmark' ? E.LANDMARKS[ri(E.LANDMARKS.length)] : null });
@@ -844,7 +844,7 @@ E.waitingOn = function (s) {
 function vScore(s, vid, p) {
   const t = topoOf(s), v = t.vertices[vid];
   let sc = 0; const kinds = new Set();
-  v.hexes.forEach(hi => { const h = s.board.hexes[hi]; if (h.hidden) { sc += 2; return; } const r = E.TERRAIN[h.t].res; if (r && h.n) { sc += PIPS[h.n] * (r === 'gold' || r === 'maize' ? 1.15 : 1); kinds.add(r); } if (h.animal) sc += 0.7; });
+  v.hexes.forEach(hi => { const h = s.board.hexes[hi]; if (h.hidden) { sc += 2; return; } const r = E.TERRAIN[h.t].res; if (r && h.n) { sc += PIPS[h.n] * (r === 'granite' || r === 'maize' ? 1.15 : 1); kinds.add(r); } if (h.animal) sc += 0.7; });
   sc += kinds.size * 0.8;
   const port = vertexPort(s, vid); if (port) sc += 1.2;
   if (vid in {} || hexIsLand(s)) { }
@@ -898,7 +898,7 @@ E.botMove = function (s, p) {
   if (T.sub === 'steal') { const c = T.stealFrom.slice().sort((a, b) => E.totalVP(s, b) - E.totalVP(s, a)); return { t: 'steal', p: c[0] }; }
   if (T.sub === 'nhimbe') { const L = E.legal(s, p); return L.path.length ? { t: 'build', k: 'path', at: pickPath(s, p, L.path) } : { t: 'nhimbeDone' }; }
   if (T.sub === 'harvest') {
-    const r = emptyRes(); const n = need(pl, E.COST.home); const ks = Object.keys(n).concat(['gold', 'maize'], RES);
+    const r = emptyRes(); const n = need(pl, E.COST.home); const ks = Object.keys(n).concat(['granite', 'maize'], RES);
     let left = 2; for (const k of ks) { while (left > 0 && bankCount(s, k) > r[k]) { r[k]++; left--; if (ks.length > 1) break; } if (!left) break; }
     return { t: 'harvest', res: r };
   }
@@ -949,7 +949,7 @@ E.botMove = function (s, p) {
     if ((pl.route || 0) + 2 >= Math.max(lead, s.settings.routeMin - 1) && s.awards.route !== p) return { t: 'build', k: 'path', at: pickPath(s, p, L.path) };
   }
   // bank trade towards the next build
-  const target = L.encl.length && used.encl < lim.encl && pl.res.gold + pl.res.maize >= 3 ? E.COST.encl : L.home.length ? E.COST.home : E.COST.path;
+  const target = L.encl.length && used.encl < lim.encl && pl.res.granite + pl.res.maize >= 3 ? E.COST.encl : L.home.length ? E.COST.home : E.COST.path;
   const n = need(pl, target), rates = E.tradeRates(s, p);
   const want = Object.keys(n)[0];
   if (want) {
@@ -960,7 +960,7 @@ E.botMove = function (s, p) {
 };
 function botTarget(s, p) {
   const pl = s.players[p], L = E.legal(s, p), lim = limits(s), used = piecesUsed(s, p);
-  if (L.encl.length && used.encl < lim.encl && pl.res.gold + pl.res.maize >= 3) return E.COST.encl;
+  if (L.encl.length && used.encl < lim.encl && pl.res.granite + pl.res.maize >= 3) return E.COST.encl;
   if (L.home.length && used.home < lim.home) return E.COST.home;
   if (L.encl.length && used.encl < lim.encl) return E.COST.encl;
   return E.COST.card;

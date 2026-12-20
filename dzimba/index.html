@@ -278,7 +278,7 @@ html,body{overflow:hidden;width:100%}
 .hand{min-width:0}
 .toast{bottom:auto;top:22%}
 [data-h].tgt{animation:tgtp 1s ease-in-out infinite;stroke-width:7}
-.nobit{margin-top:8px;display:flex;align-items:center;gap:10px;color:#ffb3a6;font-weight:800}
+.nobit{margin-top:8px;display:flex;align-items:center;gap:10px;color:#c0462f;font-weight:800}
 .nobit .btn{padding:8px 12px;font-size:13px}
 @media(max-width:899px){#players .pl.mine{order:-1}}
 @media(max-width:899px){.htot:not(.over){display:none}.rc.dev.stack{box-shadow:3px -3px 0 #6b4e2a,6px -6px 0 #4d3820}}
@@ -479,6 +479,10 @@ body{background:linear-gradient(#7cc4ef,#4aa3df 50%) fixed}
 .banner>.ico:first-child{width:64px;height:64px}
 .floattxt.gain{background:#fff;color:#2f8f3a;text-shadow:none;border-radius:14px;padding:0 10px;font-size:22px;border:2px solid #4fd17a;box-shadow:0 3px 0 #0002}
 .over .trophy svg{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+
+/* trade composer sits right above your hand */
+@media(min-width:900px){#game .panel.mine{top:auto;right:auto;bottom:12px;left:12px;width:min(46%,440px)}}
+.tsel{display:flex;align-items:center;gap:6px;justify-content:flex-end}.tsel input{width:70px}
 </style>
 </head>
 <body>
@@ -560,8 +564,8 @@ body{background:linear-gradient(#7cc4ef,#4aa3df 50%) fixed}
 <div class="sheet" id="sheet"><div class="box" id="sheetbox"></div></div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="engine.js?v=10"></script>
-<script src="icons.js?v=10"></script>
-<script src="ui.js?v=10"></script>
+<script src="engine.js?v=12"></script>
+<script src="icons.js?v=12"></script>
+<script src="ui.js?v=12"></script>
 </body>
 </html>

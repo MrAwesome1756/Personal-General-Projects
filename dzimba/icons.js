@@ -41,15 +41,15 @@ I.fields = () => {
     '<path d="M-2 14 L2 14 L1 18 L-1 18 Z" fill="#4aa82e" ' + OL + '/>' +
     '</g>';
 };
-// Gold reef: a pile of shiny nuggets
-I.reef = () =>
+// Red clay pits: a little stack of sun-dried bricks
+I.pits = () =>
   '<g>' +
-  '<path d="M-15 10 L-12 2 L-5 0 L-1 5 L-3 12 Z" fill="#f2b51c" ' + OL + '/>' +
-  '<path d="M2 12 L0 3 L6 -2 L14 1 L15 10 Z" fill="#f7c430" ' + OL + '/>' +
-  '<path d="M-7 1 L-6 -9 L1 -14 L8 -9 L6 -1 L-1 3 Z" fill="#ffd84a" ' + OL + '/>' +
-  '<path d="M-3 -8 L1 -11 L4 -8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>' +
-  '<path d="M13 -12 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2 Z" fill="#fff"/>' +
+  '<rect x="-16" y="4" width="15" height="9" rx="1.5" fill="#c8553d" ' + OL + '/><rect x="1" y="4" width="15" height="9" rx="1.5" fill="#d9654a" ' + OL + '/>' +
+  '<rect x="-8" y="-6" width="15" height="9" rx="1.5" fill="#e0735a" ' + OL + '/>' +
+  '<rect x="-3" y="-16" width="13" height="9" rx="1.5" fill="#c8553d" ' + OL + '/>' +
+  '<path d="M-13 7 h6 M4 7 h6 M-5 -3 h6" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>' +
   '</g>';
+I.reef = I.pits;
 // Kalahari sands: an aloe with an orange flower spike
 I.sands = () =>
   '<g>' +
@@ -70,9 +70,9 @@ I.falls = () =>
 I.hidden = () => '<text y="9" font-family="Fredoka" font-weight="700" font-size="26" text-anchor="middle" fill="#f6ecd9">?</text>';
 
 // resources share their tile's icon
-const RT = { timber: 'woodland', stone: 'kopje', cattle: 'pasture', maize: 'fields', gold: 'reef' };
-const TILE = { woodland: '#47a447', kopje: '#a7b1bb', pasture: '#9fd55a', fields: '#f4c53c', reef: '#ec8a3c', sands: '#ead9a6', falls: '#5ccbea', hidden: '#5a4632' };
-const CARD = { timber: '#3e9c44', stone: '#8f9aa6', cattle: '#8fcf4c', maize: '#f2be2c', gold: '#e8812e' };
+const RT = { timber: 'woodland', clay: 'pits', cattle: 'pasture', maize: 'fields', granite: 'kopje' };
+const TILE = { woodland: '#47a447', kopje: '#a7b1bb', pasture: '#9fd55a', fields: '#f4c53c', pits: '#d4664c', sands: '#ead9a6', falls: '#5ccbea', hidden: '#5a4632' };
+const CARD = { timber: '#3e9c44', clay: '#cc5a40', cattle: '#8fcf4c', maize: '#f2be2c', granite: '#8f9aa6' };
 I.TILE = TILE; I.CARD = CARD; I.RT = RT;
 I.tile = (t, x, y, s) => '<g transform="translate(' + x + ',' + y + ') scale(' + (s || 1) + ')">' + (I[t] || I.hidden)() + '</g>';
 I.res = (k, x, y, s) => I.tile(RT[k], x, y, s);
