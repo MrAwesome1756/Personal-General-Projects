@@ -81,5 +81,28 @@ I.resSVG = (k, card) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (c
   (card ? '<rect x="-24" y="-32" width="48" height="64" rx="7" fill="' + CARD[k] + '"/><rect x="-21" y="-29" width="42" height="58" rx="5" fill="#fff" fill-opacity=".22"/>' : '') +
   I.res(k, 0, card ? -3 : 0, card ? 1.05 : 1) + '</svg>';
 I.resURL = (k, card) => 'data:image/svg+xml;utf8,' + encodeURIComponent(I.resSVG(k, card));
+
+const O2 = 'stroke="#3a2a1a" stroke-width="1.6" stroke-linejoin="round"';
+// the baboon troop token: a cheeky flat baboon face
+I.baboon = () =>
+  '<g><circle r="19" fill="#fffaf0" stroke="#e04646" stroke-width="3"/>' +
+  '<circle cx="-12" cy="-3" r="4.5" fill="#a8744a" ' + O2 + '/><circle cx="12" cy="-3" r="4.5" fill="#a8744a" ' + O2 + '/>' +
+  '<path d="M-11 -4 Q-11 -15 0 -15 Q11 -15 11 -4 Q11 8 0 12 Q-11 8 -11 -4 Z" fill="#a8744a" ' + O2 + '/>' +
+  '<path d="M-7 -6 Q-7 -11 0 -11 Q7 -11 7 -6 Q7 -1 0 0 Q-7 -1 -7 -6 Z" fill="#f2cfa8"/>' +
+  '<circle cx="-3.2" cy="-6.5" r="1.6" fill="#2a1a0a"/><circle cx="3.2" cy="-6.5" r="1.6" fill="#2a1a0a"/>' +
+  '<path d="M-5 1 Q0 -2 5 1 Q5 9 0 9 Q-5 9 -5 1 Z" fill="#f2a6a0" ' + O2 + '/><circle cx="-1.6" cy="2.4" r=".9" fill="#7a3a2a"/><circle cx="1.6" cy="2.4" r=".9" fill="#7a3a2a"/>' +
+  '<path d="M-2.5 6 Q0 7.5 2.5 6" fill="none" stroke="#7a3a2a" stroke-width="1.2" stroke-linecap="round"/></g>';
+// Indaba card faces
+I.ranger = () => '<g><path d="M0 -16 L13 -11 Q13 6 0 16 Q-13 6 -13 -11 Z" fill="#4a90d9" ' + O2 + '/><path d="M0 -10 L7 -7 Q7 3 0 9 Q-7 3 -7 -7 Z" fill="#fff" opacity=".85"/><path d="M-3 -1 L-1 2 L4 -4" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linecap="round"/></g>';
+I.nhimbe = () => '<g><path d="M-14 12 L6 -8" stroke="#8a552a" stroke-width="3.5" stroke-linecap="round"/><path d="M2 -14 Q12 -14 14 -4 L6 -4 Z" fill="#b3bcc6" ' + O2 + '/><circle cx="-8" cy="-6" r="3" fill="#f4c53c" ' + O2 + '/><circle cx="8" cy="9" r="3" fill="#f4c53c" ' + O2 + '/></g>';
+I.harvest = () => '<g><path d="M-14 -2 H14 L10 14 H-10 Z" fill="#c98a3a" ' + O2 + '/><path d="M-12 3 H12 M-11 8 H11" stroke="#8a552a" stroke-width="1.4"/>' + '<ellipse cx="-6" cy="-6" rx="4" ry="7" fill="#ffd84a" ' + O2 + '/><circle cx="4" cy="-6" r="5" fill="#3aa346" ' + O2 + '/><ellipse cx="9" cy="-4" rx="3" ry="5" fill="#ec8a3c" ' + O2 + '/></g>';
+I.marketday = () => '<g><ellipse cx="0" cy="10" rx="12" ry="4" fill="#e0a50b" ' + O2 + '/><ellipse cx="0" cy="4" rx="12" ry="4" fill="#f2b51c" ' + O2 + '/><ellipse cx="0" cy="-2" rx="12" ry="4" fill="#ffd84a" ' + O2 + '/><ellipse cx="0" cy="-2" rx="6" ry="1.8" fill="none" stroke="#fff" stroke-width="1.2"/><path d="M10 -14 l1 2.5 2.5 1 -2.5 1 -1 2.5 -1 -2.5 -2.5 -1 2.5 -1 Z" fill="#fff"/></g>';
+I.landmark = () => '<g><path d="M-8 14 L-5 -10 Q0 -17 5 -10 L8 14 Z" fill="#b3bcc6" ' + O2 + '/><path d="M-7 6 H7 M-6.2 -1 H6.2 M-5.4 -7 H5.4" stroke="#7d8790" stroke-width="1.3"/><path d="M-6 3 l2 2 2 -2 2 2 2 -2 2 2 2 -2" fill="none" stroke="#fff" stroke-width="1.2"/></g>';
+I.trophy = () => '<g><path d="M-9 -13 H9 V-4 Q9 6 0 7 Q-9 6 -9 -4 Z" fill="#ffd84a" ' + O2 + '/><path d="M-9 -9 Q-15 -9 -14 -3 Q-13 1 -8 1 M9 -9 Q15 -9 14 -3 Q13 1 8 1" fill="none" stroke="#3a2a1a" stroke-width="1.6"/><rect x="-2" y="7" width="4" height="5" fill="#e0a50b" ' + O2 + '/><rect x="-8" y="12" width="16" height="4" rx="1.5" fill="#8a552a" ' + O2 + '/></g>';
+I.die = () => '<g><rect x="-13" y="-13" width="26" height="26" rx="6" fill="#fff" ' + O2 + '/><circle cx="-6" cy="-6" r="2.4" fill="#3a2a1a"/><circle r="2.4" fill="#3a2a1a"/><circle cx="6" cy="6" r="2.4" fill="#3a2a1a"/></g>';
+I.gear = () => '<g><path d="M-3 -16 h6 l1 4 4 2 4 -2 4 4 -2 4 2 4 4 1 v6 l-4 1 -2 4 2 4 -4 4 -4 -2 -4 2 -1 4 h-6 l-1 -4 -4 -2 -4 2 -4 -4 2 -4 -2 -4 -4 -1 v-6 l4 -1 2 -4 -2 -4 4 -4 4 2 4 -2 Z" fill="#a7b1bb" ' + O2 + ' transform="scale(.85)"/><circle r="5" fill="#fffaf0" ' + O2 + '/></g>';
+I.book = () => '<g><path d="M0 -10 Q-8 -14 -15 -11 V12 Q-8 9 0 13 Q8 9 15 12 V-11 Q8 -14 0 -10 Z" fill="#fff" ' + O2 + '/><path d="M0 -10 V13" stroke="#3a2a1a" stroke-width="1.4"/><path d="M-11 -5 Q-6 -7 -3 -5 M-11 0 Q-6 -2 -3 0 M3 -5 Q6 -7 11 -5 M3 0 Q6 -2 11 0" fill="none" stroke="#4aa3df" stroke-width="1.4"/></g>';
+I.bot = () => '<g><rect x="-10" y="-8" width="20" height="16" rx="5" fill="#bfe0f5" ' + O2 + '/><circle cx="-4" cy="0" r="2.2" fill="#3a2a1a"/><circle cx="4" cy="0" r="2.2" fill="#3a2a1a"/><path d="M0 -8 V-13" stroke="#3a2a1a" stroke-width="1.6"/><circle cy="-14" r="2" fill="#ff6b5a" ' + O2 + '/></g>';
+I.svg = (name, px) => '<svg class="ico" width="' + px + '" height="' + px + '" viewBox="-20 -20 40 40">' + (I[name] ? I[name]() : '') + '</svg>';
 window.DZI = I;
 })();

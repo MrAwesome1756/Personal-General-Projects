@@ -418,6 +418,53 @@ body{background:linear-gradient(#7cc4ef,#4aa3df 50%) fixed}
   #game .ab .left{width:20px;min-width:20px;height:20px;font-size:10px;top:-6px;right:-4px}
   #game .panel{top:auto;bottom:60px;right:6px;left:6px;width:auto}
 }
+
+/* round A fixes */
+.ico{vertical-align:-.25em;flex:none}
+#game .tools button{display:grid;place-items:center}
+#game .pava{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-family:Fredoka;font-weight:700;font-size:12px;border:2px solid #fff;margin-right:8px;vertical-align:-6px;box-shadow:0 1px 0 #0003}
+#game .prompt{display:flex;align-items:center}
+#game .ava{background-image:none;border:2px solid #fff;box-shadow:0 2px 0 #0002}
+#game .pl{position:relative}
+#game .stats{gap:10px;font-size:13px;align-items:center}
+#game .stats .sc2{display:inline-flex;align-items:center;gap:4px;font-weight:800}
+#game .stats .sc2 .mini{width:16px;height:22px;border-radius:3px;background:#fff;border:2px solid #3a2a1a}
+#game .stats .sc2 .mini.dev{background:#7a5bd6}
+#game .stats .sm{display:inline-flex;align-items:center;gap:2px;color:#8a7458}
+#game .rsp{position:absolute;left:30px;top:2px;min-width:22px;height:22px;border-radius:11px;background:#fff;border:2px solid #3a2a1a;display:flex;align-items:center;justify-content:center;gap:2px;font-weight:900;font-size:12px;padding:0 4px;animation:pop .25s cubic-bezier(.3,1.6,.5,1)}
+#game .rsp.yes{background:#4fd17a;color:#fff;border-color:#fff}
+#game .rsp.no{background:#ff6b5a;color:#fff;border-color:#fff}
+#game .rsp i{width:4px;height:4px;border-radius:2px;background:#3a2a1a;animation:dots 1s infinite}
+#game .rsp i:nth-child(2){animation-delay:.15s}#game .rsp i:nth-child(3){animation-delay:.3s}
+@keyframes dots{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes pop{from{transform:scale(.3)}to{transform:scale(1)}}
+#game .ticker{display:none}
+.toast{background:#fffaf0;color:#3a2a1a;border:2px solid #fff;box-shadow:0 4px 0 #0002,0 10px 24px #0003;z-index:65}
+.net{background:#ff6b5a}
+#fx{z-index:75}
+.banner{top:24%}
+.banner.raid{top:16%}
+.banner .ico{width:64px;height:64px}
+.stepper .c .pm button{width:40px;height:40px;font-size:18px;border-radius:10px}
+#start{position:sticky;bottom:12px;z-index:5;font-size:19px;padding:18px;box-shadow:0 6px 0 #c98a00,0 10px 24px #0003}
+#game .rc.dev .fb svg{width:34px;height:34px}
+#game .rc.dev .fb{top:16px}
+@media(max-width:899px){
+  #game .ticker{display:block;font-size:12px;font-weight:700;color:#5a4a36;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;min-height:16px}
+  #game .ticker .ico,#game .ticker .ri{width:14px;height:14px}
+  #game .pl{min-width:0;flex:1 1 0;max-width:none;padding:5px 6px;gap:5px}
+  #game .players{overflow:visible}
+  #game .pl .nm{display:none}
+  #game .pl .stats{flex-wrap:nowrap;gap:5px;margin:0;font-size:12px}
+  #game .stats .sc2 .mini{width:11px;height:15px;border-width:1.5px}
+  #game .vpb{font-size:18px;min-width:16px}
+  #game .stats .sc2+.sc2{display:none}
+  #game .pl .who{overflow:hidden}
+  #game .ava{width:26px;height:26px;font-size:13px}
+  #game .pl.cur:before{display:none}
+  #game .stats .sm{display:none}
+  #game .rsp{left:22px}
+}
 </style>
 </head>
 <body>
@@ -490,6 +537,7 @@ body{background:linear-gradient(#7cc4ef,#4aa3df 50%) fixed}
     <div class="players" id="players"></div>
   </div>
   <div class="hud">
+    <div class="ticker" id="ticker"></div>
     <div class="hand" id="hand"></div>
     <div class="acts" id="actions"></div>
   </div>
