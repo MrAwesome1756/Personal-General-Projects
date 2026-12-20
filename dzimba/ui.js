@@ -206,11 +206,11 @@ function homeSetup() {
   $('resume').style.display = r ? '' : 'none';
   if (r) $('resume').textContent = 'Rejoin room ' + r.code + (r.host ? ' (you host)' : '');
   const h = location.hash.replace('#', '').toUpperCase();
-  if (/^[A-Z]{4}$/.test(h) && (!r || r.code !== h)) $('joincode').value = h;
+  if (/^[A-Z]{4}$/.test(h) && (!r || r.code !== h)) { $('joincode').value = h; $('join').textContent = 'Join room ' + h; $('join').className = 'btn big pri'; $('create').className = 'btn'; $('create').textContent = 'or start your own room'; }
 }
 homeSetup();
 // auto-rejoin after a refresh
-(() => { const r = store.get('room'); const h = location.hash.replace('#', '').toUpperCase(); if (r && r.code === h && store.get('name')) $('resume').click(); })();
+setTimeout(() => { const r = store.get('room'); const h = location.hash.replace('#', '').toUpperCase(); if (r && r.code === h && store.get('name')) $('resume').click(); });
 
 /* ---------- sheets ---------- */
 let sheetKind = null;
@@ -303,7 +303,7 @@ function boardBounds(v) {
   const t = E.topology(v.board.hexes);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   t.vertices.forEach(p => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); });
-  const ph = innerWidth < 900, m = ph ? 0.58 : 0.6, extra = ph ? 70 : 40;
+  const ph = innerWidth < 900, m = ph ? 0.78 : 0.75, extra = ph ? 70 : 40;
   return { x: (x0 - m) * S, y: (y0 - m) * S * K - 20, w: (x1 - x0 + 2 * m) * S, h: (y1 - y0 + 2 * m) * S * K + extra };
 }
 function setVB() { $('board').setAttribute('viewBox', [vb.x, vb.y, vb.w, vb.h].map(n => n.toFixed(1)).join(' ')); }
@@ -366,7 +366,8 @@ function renderBoard(v) {
     sides += poly(hi, D, ' fill="' + shade(col, -.35) + '" stroke="' + shade(col, -.35) + '" stroke-width="2" stroke-linejoin="round"');
     tops += poly(hi, 0, ' fill="' + col + '" stroke="#fbefc9" stroke-width="3.5" stroke-linejoin="round"') + big(hi, .9, 0, ' fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-linejoin="round"');
     const c = E.hexCenter(hx.q, hx.r), cc = P(c.x, c.y), cx = cc[0], cy = cc[1];
-    deco += DZI.tile(hx.t, cx, cy - (hx.n ? 17 : 2), hx.n ? 1.3 : 1.6);
+    const popi = hx.n && glowUntil > Date.now() && hx.n === glowNum && hi !== v.board.baboon;
+    deco += (popi ? '<g class="popic">' : '<g>') + DZI.tile(hx.t, cx, cy - (hx.n ? 17 : 2), hx.n ? 1.3 : 1.6) + '</g>';
     if (hx.t === 'falls') deco += '<text x="' + cx + '" y="' + (cy + 30) + '" font-family="Fredoka" font-size="10" font-weight="700" text-anchor="middle" fill="#fff" stroke="#1f7fa8" stroke-width="3" paint-order="stroke">' + (v.bridge != null ? 'FALLS BRIDGE' : 'VICTORIA FALLS') + '</text>';
     if (hx.n && glowUntil > Date.now() && hx.n === glowNum && hi !== v.board.baboon) tops += poly(hi, 0, ' class="glowhex" fill="#000" fill-opacity=".22" stroke="#ffd84a" stroke-width="5" stroke-linejoin="round"');
     if (hx.n) {
@@ -625,7 +626,7 @@ function renderPanel(v) {
     } else {
       const r = o.resp[me];
       el.innerHTML = '<h4>' + esc(from.name) + ' wants to trade</h4><div class="row small mut">You get</div><div class="slots">' + slotCards(o.give, 'x') + '</div><div class="row small mut">You give</div><div class="slots">' + slotCards(o.get, 'x') + '</div>' +
-        '<div class="prow">' + (r === 'yes' ? '<span class="chip">You accepted. Waiting for ' + esc(from.name) + '…</span>' : '<button class="btn grn" data-resp="1">Accept</button>') + (r === 'no' ? '<span class="chip">You declined</span>' : '<button class="btn red" data-resp="0">Decline</button>') + '</div>';
+        '<div class="prow">' + (r === 'yes' ? '<span class="chip">You accepted. Waiting for ' + esc(from.name) + '…</span>' : (E.canAfford(v.players[me].res, o.get) ? '<button class="btn grn" data-resp="1">Accept</button>' : '<button class="btn" disabled>Need ' + RES.filter(k => (o.get[k] || 0) > v.players[me].res[k]).map(k => ((o.get[k] || 0) - v.players[me].res[k]) + ' ' + ic(k)).join(' ') + '</button>')) + (r === 'no' ? '<span class="chip">You declined</span>' : '<button class="btn red" data-resp="0">Decline</button>') + '</div>';
     }
     return;
   }
@@ -634,7 +635,7 @@ function renderPanel(v) {
   const ps = pickState, rates = E.tradeRates(v, me);
   const gk = RES.filter(k => ps.give[k]), wk = RES.filter(k => ps.get[k]);
   const gN = RES.reduce((a, k) => a + ps.give[k], 0), wN = RES.reduce((a, k) => a + ps.get[k], 0);
-  const bankOK = gk.length === 1 && wk.length === 1 && ps.give[gk[0]] === rates[gk[0]] * wN;
+  const bankOK = gk.length === 1 && wk.length === 1 && ps.give[gk[0]] >= rates[gk[0]] * wN;
   let hint = '';
   if (gk.length === 1 && !bankOK) { const need = rates[gk[0]] * Math.max(1, wN) - ps.give[gk[0]]; const can = Math.floor(ps.give[gk[0]] / rates[gk[0]]); hint = !wN ? 'Now tap what you want above. The bank gives 1 for every ' + rates[gk[0]] + ' ' + ic(gk[0]) : need > 0 ? 'Add ' + need + ' more ' + ic(gk[0]) + ' to trade with the bank' : 'For ' + ps.give[gk[0]] + ' ' + ic(gk[0]) + ' the bank gives you ' + can + ' card' + (can > 1 ? 's' : '') + ': pick ' + (can - wN) + ' more above'; }
   else if (gk.length > 1) hint = 'The bank only takes one kind of card at a time';
@@ -710,7 +711,7 @@ function renderActions(v) {
   // dice live on the board, colonist-style: tap them to roll
   const db = $('dicebox');
   if (db && !db.classList.contains('rolling')) {
-    db.innerHTML = '<div class="dpair">' + (T.dice && T.rolled ? dieSVG(T.dice[0], 54) + dieSVG(T.dice[1], 54) : dieSVG(T.dice ? T.dice[0] : 0, 54) + dieSVG(T.dice ? T.dice[1] : 0, 54)) + '</div>' + (rollable ? '<div class="dlab">Tap to roll</div>' : '');
+    db.innerHTML = '<div class="dpair">' + (T.dice && T.rolled ? dieSVG(T.dice[0], 54) + dieSVG(T.dice[1], 54) : dieSVG(T.dice ? T.dice[0] : 3, 54) + dieSVG(T.dice ? T.dice[1] : 4, 54)) + '</div>' + (rollable ? '<div class="dlab">Tap to roll</div>' : '');
     db.classList.toggle('go', rollable); db.classList.toggle('dim', !(T.rolled && T.dice) && !rollable);
     db.style.display = v.phase === 'play' ? '' : 'none';
   }
@@ -835,7 +836,7 @@ function overSheet(v) {
   const order = v.players.map((p, i) => i).sort((a, b) => v.players[b].vp - v.players[a].vp);
   const hist = v.rollHist || {}, maxH = Math.max(1, ...Object.values(hist));
   const bars = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => '<div class="hb"><div class="hbar' + (n === 7 ? ' seven' : '') + '" style="height:' + Math.round((hist[n] || 0) / maxH * 70) + 'px"></div><span>' + n + '</span><em>' + (hist[n] || 0) + '</em></div>').join('');
-  openSheet('over', '<div class="over"><div class="trophy">🏆</div><h2>' + esc(v.players[v.winner].name) + ' wins!</h2></div>' +
+  openSheet('over', '<div class="over"><div class="trophy">' + DZI.svg('trophy', 96) + '</div><h2>' + esc(v.players[v.winner].name) + ' wins!</h2></div>' +
     order.map((i, rank) => { const p = v.players[i], st = p.stats || {}; const lm = (p.cards || []).filter(c => c.k === 'landmark');
       return '<div class="cardl"><span style="font-family:Fredoka;font-size:18px;width:20px">' + (rank + 1) + '</span>' + avatar(p, 38) + '<div class="t"><b>' + esc(p.name) + '</b><div class="mut small">Collected ' + (st.got || 0) + ' · Stole ' + (st.stolen || 0) + ' · Lost ' + (st.lost || 0) + ' · Trades ' + (st.trades || 0) + (lm.length ? ' · Landmarks: ' + lm.map(c => esc(c.name)).join(', ') : '') + '</div></div><div style="font-family:Fredoka;font-size:26px;color:var(--gold)">' + p.vp + '</div></div>'; }).join('') +
     '<h3 style="margin-top:14px">Dice rolls this game</h3><div class="hist">' + bars + '</div>' +
@@ -871,7 +872,7 @@ function autoSheets(v) {
   const T = v.turn || {}, me = v.me;
   if (v.phase === 'over') { if (overShown !== v.code + v.seq) { overShown = v.code + v.seq; overSheet(v); } return; }
   if (v.phase !== 'play') { if (['discard', 'steal', 'harvest', 'marketday'].includes(sheetKind)) closeSheet(); return; }
-  if (T.sub === 'discard' && T.discard && T.discard[me] != null) { const wait = sheetKind === 'discard' ? 0 : diceBusyUntil + 500 - Date.now(); if (wait > 0) { clearTimeout(autoSheets.t); autoSheets.t = setTimeout(() => view && autoSheets(view), wait + 50); } else discardSheet(v); return; }
+  if (T.sub === 'discard' && T.discard && T.discard[me] != null) { const wait = sheetKind === 'discard' ? 0 : diceBusyUntil + 1300 - Date.now(); if (wait > 0) { clearTimeout(autoSheets.t); autoSheets.t = setTimeout(() => view && autoSheets(view), wait + 50); } else discardSheet(v); return; }
   if (T.p === me && T.sub === 'steal') { const wait = Math.max(diceBusyUntil - Date.now(), bannerBusy ? 600 : 0); if (wait > 0) { clearTimeout(autoSheets.t); autoSheets.t = setTimeout(() => view === v && autoSheets(v), wait + 50); } else stealSheet(v); return; }
   if (T.p === me && T.sub === 'harvest') { harvestSheet(v); return; }
   if (T.p === me && T.sub === 'marketday') { if (sheetKind !== 'marketday') marketSheet(v); return; }
@@ -939,6 +940,7 @@ function svgScreen(x, y) {
 }
 function hexScreen(v, hi) { const h = v.board.hexes[hi], c = E.hexCenter(h.q, h.r), q = P(c.x, c.y); return svgScreen(q[0], q[1]); }
 function vertScreen(v, vid) { try { const t = E.topology(v.board.hexes); const q = P(t.vertices[vid].x, t.vertices[vid].y); return svgScreen(q[0], q[1] - 30); } catch (e) { return null; } }
+function bankSpot() { const c = elCenter($('gbank')); if (c) return c; const r = $('bw').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 20 }; }
 function elCenter(el) { if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
 function playerSpot(v, i, k) {
   if (i === v.me && k) { const c = elCenter(document.querySelector('.hand [data-rc="' + k + '"]')); if (c) return c; }
@@ -1049,19 +1051,18 @@ function runFx(prev, v) {
       if (mineAll.length && prev.players[me] && prev.players[me].res) { handHold = Object.assign({}, view.players[me].res); mineAll.forEach(g => { handHold[g.k] -= g.n; }); renderHand(view); setTimeout(() => { handHold = null; if (view) renderHand(view); }, 3500); }
       gains.forEach((g, gi) => {
         for (let j = 0; j < g.n; j++) {
-          const from = hexScreen(view, g.h), to = playerSpot(view, g.p, g.k), delay = 100 + (gi * 2 + j) * 100;
-          flyCard(from, to, g.k, { delay, done: () => { SND.play(g.k === 'gold' ? 'coin' : 'card'); if (g.p === me) { if (handHold) { handHold[g.k]++; renderHand(view); } bump(document.querySelector('.hand [data-rc="' + g.k + '"]')); } else bump(document.querySelectorAll('#players .pl .vpb')[g.p] && document.querySelectorAll('#players .pl .ava')[g.p]); } });
+          const from = hexScreen(view, g.h), to = playerSpot(view, g.p, g.k), delay = 80 + (gi * 2 + j) * 80;
+          flyCard(from, to, g.k, { delay, done: () => { SND.play(g.k === 'gold' ? 'coin' : 'card'); if (g.p === me) { if (handHold) { handHold[g.k]++; renderHand(view); } const el = document.querySelector('.hand [data-rc="' + g.k + '"]'); bump(el); const c = elCenter(el); if (c) floatText({ x: c.x, y: c.y - 40 }, '+1', 'gain'); } else bump(document.querySelectorAll('#players .pl .vpb')[g.p] && document.querySelectorAll('#players .pl .ava')[g.p]); } });
         }
         if (g.p === me) mine[g.k] = (mine[g.k] || 0) + g.n;
       });
-      setTimeout(() => { Object.keys(mine).forEach(k => { const c = elCenter(document.querySelector('.hand [data-rc="' + k + '"]')); if (c) floatText(c, '+' + mine[k], 'gain'); }); }, 1100);
     });
   }
   // baboons on the move
   if (v.board.baboon !== prev.board.baboon && prev.board.baboon >= 0) {
     const a = hexScreen(prev, prev.board.baboon), b = hexScreen(v, v.board.baboon);
     babAnimUntil = Date.now() + 1050;
-    const el = document.createElement('div'); el.className = 'babfly'; el.innerHTML = '<img src="' + ART + 'token-baboon.webp" alt="">'; FXL.appendChild(el);
+    const el = document.createElement('div'); el.className = 'babfly'; el.innerHTML = DZI.svg('baboon', 64); FXL.appendChild(el);
     const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 110;
     el.animate([{ transform: 'translate(' + (a.x - 32) + 'px,' + (a.y - 32) + 'px) rotate(0) scale(1)' }, { transform: 'translate(' + (a.x - 32) + 'px,' + (a.y - 32) + 'px) rotate(-8deg) scale(1)', offset: .08 }, { transform: 'translate(' + (a.x - 32) + 'px,' + (a.y - 32) + 'px) rotate(8deg) scale(1)', offset: .16 }, { transform: 'translate(' + (mx - 32) + 'px,' + (my - 32) + 'px) scale(1.45) rotate(-12deg)', offset: .55 }, { transform: 'translate(' + (b.x - 32) + 'px,' + (b.y - 32) + 'px) scale(1.1,.8)', offset: .88 }, { transform: 'translate(' + (b.x - 32) + 'px,' + (b.y - 34) + 'px) scale(.95,1.1)', offset: .95 }, { transform: 'translate(' + (b.x - 32) + 'px,' + (b.y - 32) + 'px) scale(1)' }], { duration: 1000, easing: 'ease-in-out' }).onfinish = () => { el.remove(); babAnimUntil = 0; if (view && view.board) renderBoard(view); SND.play('build'); puff(b); };
     SND.play('baboon');
@@ -1080,7 +1081,7 @@ function runFx(prev, v) {
     }, Math.max(350, babAnimUntil - Date.now() + 300));
   }
   // new pieces drop in
-  const payBank = (p, cost) => { if (v.phase !== 'play') return; const to = elCenter($('gbank')) || { x: 60, y: 30 }; let i = 0; RES.forEach(k => { for (let j = 0; j < (cost[k] || 0); j++) flyCard(playerSpot(v, p, p === me ? k : null), to, k, { dur: 600, delay: i++ * 60 }); }); };
+  const payBank = (p, cost) => { if (v.phase !== 'play') return; const to = bankSpot(); let i = 0; RES.forEach(k => { for (let j = 0; j < (cost[k] || 0); j++) flyCard(playerSpot(v, p, p === me ? k : null), to, k, { dur: 600, delay: i++ * 60 }); }); };
   Object.keys(v.buildings || {}).forEach(k => { const a = v.buildings[k], b = (prev.buildings || {})[k]; if (!b || b.k !== a.k) { freshPieces['v' + k] = Date.now() + (v.phase === 'play' ? 350 : 0); payBank(a.p, a.k === 'encl' ? E.COST.encl : E.COST.home); setTimeout(() => view && view.board && renderBoard(view), 370); setTimeout(() => { SND.play('build'); const q = vertScreen(v, k); if (q) floatText(q, '+1', 'gain'); }, v.phase === 'play' ? 700 : 300); if (a.k === 'encl') setTimeout(() => SND.play('chime'), 900); } });
   Object.keys(v.paths || {}).forEach(k => { if ((prev.paths || {})[k] == null) { freshPieces['e' + k] = Date.now(); if (!(T.sub === 'nhimbe' || PT.sub === 'nhimbe')) payBank(v.paths[k], E.COST.path); SND.play('build'); } });
   // turn changes
@@ -1092,11 +1093,11 @@ function runFx(prev, v) {
     else if (v.phase === 'play') SND.play('blip');
   }
   // awards
-  const aw = (a, b, name, icon) => { if (a !== b && a != null) { SND.play('fanfare'); banner('<div><b>' + icon + ' ' + name + '</b><span>' + esc(v.players[a].name) + ' takes +2 points</span></div>', 'gold', 2200); } };
+  const aw = (a, b, name, icon) => { if (a !== b && a != null) { SND.play('fanfare'); banner('<div><b>' + icon + ' ' + name + '</b><span>' + esc(v.players[a].name) + ' takes +2 points</span></div>', 'gold', 1400); } };
   if (v.awards && prev.awards) { aw(v.awards.route, prev.awards.route, 'Longest Trade Route', '🛤️'); aw(v.awards.rangers, prev.awards.rangers, 'Strongest Rangers', '🛡️'); }
-  if (v.bridge != null && prev.bridge == null) { SND.play('fanfare'); banner('<div><b>🌉 Falls Bridge built</b><span>' + esc(v.players[v.bridge].name) + ' +2 points</span></div>', 'gold', 2200); }
+  if (v.bridge != null && prev.bridge == null) { SND.play('fanfare'); banner('<div><b>🌉 Falls Bridge built</b><span>' + esc(v.players[v.bridge].name) + ' +2 points</span></div>', 'gold', 1400); }
   // Indaba cards bought
-  v.players.forEach((p, i) => { const q = prev.players[i]; if (q && p.ncards > q.ncards && !(i === T.p && T.cardPlayed && !PT.cardPlayed)) { const from = elCenter($('gbank')) || { x: 60, y: 30 }; flyCard(from, playerSpot(v, i), null, { back: true, dur: 800, done: () => SND.play('card') }); } });
+  v.players.forEach((p, i) => { const q = prev.players[i]; if (q && p.ncards > q.ncards && !(i === T.p && T.cardPlayed && !PT.cardPlayed)) { const from = bankSpot(); flyCard(from, i === me ? (elCenter(document.querySelector('.hand [data-dev]')) || playerSpot(v, i)) : playerSpot(v, i), null, { back: true, dur: 800, done: () => SND.play('card') }); } });
   // a card was played
   if (T.cardPlayed && !PT.cardPlayed && v.phase === 'play') { const last = (v.log || [])[v.log.length - 1]; const m = last && /played (.+)\.$/.exec(last.text); if (m) banner('<div><b>' + esc(m[1]) + '</b><span>played by ' + esc(v.players[T.p].name) + '</span></div>', 'card', 1500); SND.play('chime'); }
   // trade offers
@@ -1120,7 +1121,7 @@ function confetti() {
 }
 
 /* ---------- render ---------- */
-let holdUntil = 0, holdT = null;
+var holdUntil = 0, holdT = null;
 function render(v) {
   const prev = view;
   view = v;

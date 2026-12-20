@@ -465,6 +465,20 @@ body{background:linear-gradient(#7cc4ef,#4aa3df 50%) fixed}
   #game .stats .sm{display:none}
   #game .rsp{left:22px}
 }
+
+/* round B */
+@media(max-width:899px){.stepper{gap:4px}.stepper .c{min-width:0;padding:5px 1px}.stepper .c .pm{gap:2px}.stepper .c .pm button{width:30px;height:34px}.stepper .c .i .ri{width:26px;height:26px}#game .panel{max-height:46%;overflow-y:auto}}
+.stepper{grid-template-columns:repeat(5,minmax(0,1fr))}
+.popic{transform-box:fill-box;transform-origin:center;animation:popic .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes popic{0%{transform:scale(1)}50%{transform:scale(1.3)}100%{transform:scale(1)}}
+.flycard{width:34px;height:46px;border-radius:6px}
+.flycard.back{background:linear-gradient(#8a6ce0,#5b3fb8)!important;border:2px solid #fff}
+.babfly img,.babfly svg{width:64px;height:64px}
+#game .rsp{left:auto;right:-6px;top:-8px}
+.banner .ico{width:22px;height:22px}
+.banner>.ico:first-child{width:64px;height:64px}
+.floattxt.gain{background:#fff;color:#2f8f3a;text-shadow:none;border-radius:14px;padding:0 10px;font-size:22px;border:2px solid #4fd17a;box-shadow:0 3px 0 #0002}
+.over .trophy svg{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
 </style>
 </head>
 <body>
@@ -546,8 +560,8 @@ body{background:linear-gradient(#7cc4ef,#4aa3df 50%) fixed}
 <div class="sheet" id="sheet"><div class="box" id="sheetbox"></div></div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="engine.js?v=9"></script>
-<script src="icons.js?v=9"></script>
-<script src="ui.js?v=9"></script>
+<script src="engine.js?v=10"></script>
+<script src="icons.js?v=10"></script>
+<script src="ui.js?v=10"></script>
 </body>
 </html>
