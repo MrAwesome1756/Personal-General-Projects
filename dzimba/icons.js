@@ -74,6 +74,112 @@ const RT = { timber: 'woodland', clay: 'pits', cattle: 'pasture', maize: 'fields
 const TILE = { woodland: '#47a447', kopje: '#a7b1bb', pasture: '#9fd55a', fields: '#f4c53c', pits: '#d4664c', sands: '#ead9a6', falls: '#5ccbea', hidden: '#5a4632' };
 const CARD = { timber: '#3e9c44', clay: '#cc5a40', cattle: '#8fcf4c', maize: '#f2be2c', granite: '#8f9aa6' };
 I.TILE = TILE; I.CARD = CARD; I.RT = RT;
+
+/* ---------- board scenes: a printed-board look that fills each tile, kept calm and readable ---------- */
+const rng = seed => { let a = (seed * 2654435761) >>> 0 || 7; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const f1 = n => n.toFixed(1);
+// spots around the number token (token sits in the middle, r ~ 17)
+function slots(r, n, a0, rad) {
+  const out = [];
+  for (let i = 0; i < n; i++) { const a = a0 + i * Math.PI * 2 / n + (r() - .5) * .35, d = rad + (r() - .5) * 6; out.push([Math.cos(a) * d, Math.sin(a) * d * .92]); }
+  return out;
+}
+const shadow = (x, y, rx, ry) => '<ellipse cx="' + f1(x + 2) + '" cy="' + f1(y + 1.5) + '" rx="' + f1(rx) + '" ry="' + f1(ry) + '" fill="#1d2a12" opacity=".22"/>';
+const tuft = (x, y, c) => '<path d="M' + f1(x - 2.5) + ' ' + f1(y) + ' l1 -4 M' + f1(x) + ' ' + f1(y) + ' l0 -5 M' + f1(x + 2.5) + ' ' + f1(y) + ' l-1 -4" stroke="' + c + '" stroke-width="1.1" stroke-linecap="round" fill="none"/>';
+const SC = {};
+const zoom = (x, y, k, inner) => '<g transform="translate(' + f1(x) + ' ' + f1(y) + ') scale(' + k + ') translate(' + f1(-x) + ' ' + f1(-y) + ')">' + inner + '</g>';
+SC.woodland = r => {
+  let g = '';
+  for (let i = 0; i < 5; i++) { const a = r() * 6.28, d = 20 + r() * 20; g += '<ellipse cx="' + f1(Math.cos(a) * d) + '" cy="' + f1(Math.sin(a) * d) + '" rx="' + f1(8 + r() * 6) + '" ry="' + f1(4 + r() * 3) + '" fill="#5aa84a" opacity=".55"/>'; }
+  const pts = slots(r, 6, r() * 6, 33).concat(slots(r, 3, r() * 6, 23).filter((p, i) => i !== 1)).sort((a, b) => a[1] - b[1]);
+  pts.forEach(([x, y]) => {
+    const s = 8 + r() * 2.5;
+    g += shadow(x + 1, y + s * .9, s * .9, s * .35) + '<rect x="' + f1(x - .9) + '" y="' + f1(y) + '" width="1.8" height="' + f1(s * .9) + '" fill="#5b3a1e"/>' +
+      '<circle cx="' + f1(x - s * .35) + '" cy="' + f1(y - s * .1) + '" r="' + f1(s * .62) + '" fill="#2d6e2c"/><circle cx="' + f1(x + s * .35) + '" cy="' + f1(y) + '" r="' + f1(s * .6) + '" fill="#2a6629"/>' +
+      '<circle cx="' + f1(x) + '" cy="' + f1(y - s * .45) + '" r="' + f1(s * .66) + '" fill="#38863a"/><circle cx="' + f1(x - s * .22) + '" cy="' + f1(y - s * .62) + '" r="' + f1(s * .3) + '" fill="#62b456" opacity=".9"/>';
+  });
+  return g;
+};
+SC.kopje = r => {
+  let g = '';
+  for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = 20 + r() * 22; g += tuft(Math.cos(a) * d, Math.sin(a) * d, '#7f8a5c'); }
+  slots(r, 3, r() * 6, 31).sort((a, b) => a[1] - b[1]).forEach(([x, y]) => {
+    const s = 1.3 + r() * .25;
+    const rock = (dx, dy, rx, ry, c) => '<ellipse cx="' + f1(x + dx * s) + '" cy="' + f1(y + dy * s) + '" rx="' + f1(rx * s) + '" ry="' + f1(ry * s) + '" fill="' + c + '"/>' +
+      '<path d="M' + f1(x + (dx - rx * .6) * s) + ' ' + f1(y + (dy - ry * .25) * s) + ' q' + f1(rx * .5 * s) + ' ' + f1(-ry * .7 * s) + ' ' + f1(rx * 1.1 * s) + ' ' + f1(-ry * .45 * s) + '" stroke="#fff" stroke-opacity=".55" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M' + f1(x + (dx - rx * .8) * s) + ' ' + f1(y + (dy + ry * .3) * s) + ' q' + f1(rx * .8 * s) + ' ' + f1(ry * .7 * s) + ' ' + f1(rx * 1.6 * s) + ' 0" stroke="#4a5058" stroke-opacity=".35" stroke-width="1.3" fill="none"/>';
+    g += shadow(x, y + 7 * s, 13 * s, 3.5 * s) + rock(-4, 3, 8, 5, '#8c939a') + rock(5, 4, 6.5, 4.2, '#9aa1a8') + rock(0, -3.5, 6, 4.2, '#b5bcc3') + rock(1, -9.5, 3.6, 2.8, '#cdd3d8');
+  });
+  return g;
+};
+SC.pasture = r => {
+  let g = '';
+  for (let i = 0; i < 16; i++) { const a = r() * 6.28, d = 19 + r() * 25; g += tuft(Math.cos(a) * d, Math.sin(a) * d, '#6aa83c'); }
+  slots(r, 3, r() * 6, 31).sort((a, b) => a[1] - b[1]).forEach(([x, y], i) => {
+    const fl = r() < .5 ? -1 : 1, P = (dx, dy) => f1(x + dx * fl) + ' ' + f1(y + dy);
+    const patch = ['#7a4426', '#2e2018', '#a8642e'][i % 3];
+    g += zoom(x, y, 1.45, shadow(x, y + 5, 9, 2.4) +
+      '<path d="M' + P(-5, 1) + ' L' + P(-5, 5.5) + ' M' + P(-2.5, 1) + ' L' + P(-2.5, 5.5) + ' M' + P(3, 1) + ' L' + P(3, 5.5) + ' M' + P(5.2, 1) + ' L' + P(5.2, 5.5) + '" stroke="#3b2a1e" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<ellipse cx="' + f1(x) + '" cy="' + f1(y) + '" rx="7" ry="3.8" fill="#f2ede1"/>' +
+      '<ellipse cx="' + f1(x - 2 * fl) + '" cy="' + f1(y - .8) + '" rx="2.6" ry="2" fill="' + patch + '"/><ellipse cx="' + f1(x + 3 * fl) + '" cy="' + f1(y + .6) + '" rx="1.8" ry="1.5" fill="' + patch + '"/>' +
+      '<ellipse cx="' + f1(x + 8 * fl) + '" cy="' + f1(y - 2.2) + '" rx="2.6" ry="2.1" fill="#f2ede1"/><circle cx="' + f1(x + 9.6 * fl) + '" cy="' + f1(y - 1.4) + '" r="1" fill="#e9b9a6"/>' +
+      '<path d="M' + P(6.8, -3.8) + ' q-1 -2.4 -2.6 -2.2 M' + P(8.8, -4) + ' q1 -2.4 2.6 -2.2" stroke="#e8dcc0" stroke-width="1.1" fill="none" stroke-linecap="round"/>');
+  });
+  return g;
+};
+SC.fields = r => {
+  let g = '';
+  for (let row = -4; row <= 4; row++) {
+    const y = row * 9.5 + 3, half = 46 - Math.abs(y) * .55;
+    g += '<line x1="' + f1(-half) + '" y1="' + f1(y + 2) + '" x2="' + f1(half) + '" y2="' + f1(y + 2) + '" stroke="#c9952e" stroke-width="1.6" opacity=".6"/>';
+    for (let x = -half + 3 + (row & 1) * 3; x < half - 2; x += 6.5) {
+      if (x * x + (y + 1) * (y + 1) < 21 * 21) continue;
+      const h = 6 + r() * 2;
+      g += '<path d="M' + f1(x) + ' ' + f1(y + 2) + ' l0 ' + f1(-h) + ' M' + f1(x) + ' ' + f1(y - 1) + ' l-2.4 -1.6 M' + f1(x) + ' ' + f1(y - 3) + ' l2.4 -1.6" stroke="#5f8f2a" stroke-width="1.3" stroke-linecap="round" fill="none"/>' +
+        '<circle cx="' + f1(x) + '" cy="' + f1(y + 2 - h) + '" r="1.2" fill="#fbe08a"/>';
+    }
+  }
+  return g;
+};
+SC.pits = r => {
+  let g = '';
+  const [px, py] = slots(r, 1, r() * 6, 30)[0];
+  g += '<ellipse cx="' + f1(px) + '" cy="' + f1(py) + '" rx="13" ry="8" fill="#a84a33" transform="translate(' + f1(px) + ' ' + f1(py) + ') scale(1.3) translate(' + f1(-px) + ' ' + f1(-py) + ')"/><ellipse cx="' + f1(px) + '" cy="' + f1(py + 1) + '" rx="9" ry="5.2" fill="#8f3b28"/><ellipse cx="' + f1(px) + '" cy="' + f1(py + 1.8) + '" rx="5" ry="2.8" fill="#76301f"/>';
+  const ang = Math.atan2(py, px);
+  [ang + 2.1, ang - 2.1].forEach((a, i) => {
+    const x = Math.cos(a) * 31, y = Math.sin(a) * 29;
+    let st = shadow(x, y + 5, 11, 2.6);
+    for (let row = 0; row < 3; row++) for (let c = 0; c < 4 - row; c++) {
+      const bx = x - 9 + c * 5 + row * 2.5, by = y + 2 - row * 3.3;
+      st += '<rect x="' + f1(bx) + '" y="' + f1(by) + '" width="4.6" height="3" rx=".5" fill="' + (((row + c + i) & 1) ? '#dd7a5c' : '#cf6a4c') + '" stroke="#8f3b28" stroke-width=".5"/>';
+    }
+    g += zoom(x, y, 1.4, st);
+  });
+  const kx = Math.cos(ang + Math.PI) * 30, ky = Math.sin(ang + Math.PI) * 28;
+  g += zoom(kx, ky, 1.45, shadow(kx, ky + 4, 9, 2.4) + '<path d="M' + f1(kx - 8) + ' ' + f1(ky + 4) + ' Q' + f1(kx) + ' ' + f1(ky - 11) + ' ' + f1(kx + 8) + ' ' + f1(ky + 4) + ' Z" fill="#9a432e"/><path d="M' + f1(kx - 2.4) + ' ' + f1(ky + 4) + ' q2.4 -4.5 4.8 0 Z" fill="#3a1a10"/><path d="M' + f1(kx - 5) + ' ' + f1(ky - 1) + ' q3 -4.5 7 -3" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" fill="none"/>');
+  for (let i = 0; i < 6; i++) { const a = r() * 6.28, d = 22 + r() * 20; g += '<ellipse cx="' + f1(Math.cos(a) * d) + '" cy="' + f1(Math.sin(a) * d) + '" rx="2" ry="1.1" fill="#a84a33" opacity=".6"/>'; }
+  return g;
+};
+SC.sands = r => {
+  let g = '';
+  for (let i = -3; i <= 3; i++) {
+    const y = i * 12 + r() * 4, w = 40 - Math.abs(i) * 5;
+    g += '<path d="M' + f1(-w) + ' ' + f1(y) + ' q' + f1(w * .5) + ' -6 ' + f1(w) + ' 0 t' + f1(w) + ' 0" stroke="#d2b877" stroke-width="1.6" fill="none" opacity=".8"/><path d="M' + f1(-w + 3) + ' ' + f1(y - 2) + ' q' + f1(w * .5) + ' -6 ' + f1(w) + ' 0" stroke="#f6ebcd" stroke-width="1.2" fill="none" opacity=".8"/>';
+  }
+  slots(r, 2, r() * 6, 30).forEach(([x, y]) => {
+    g += zoom(x, y, 1.5, shadow(x, y + 3, 7, 2) + '<path d="M' + f1(x) + ' ' + f1(y - 3) + ' l0 -9" stroke="#7a8a3a" stroke-width="1.2"/><ellipse cx="' + f1(x) + '" cy="' + f1(y - 13) + '" rx="1.6" ry="3" fill="#ef7a32"/>' +
+      '<path d="M' + f1(x - 1.5) + ' ' + f1(y + 3) + ' q-8 -3 -8 -9 q5 4 8 5 Z M' + f1(x + 1.5) + ' ' + f1(y + 3) + ' q8 -3 8 -9 q-5 4 -8 5 Z M' + f1(x - 1.8) + ' ' + f1(y + 3) + ' q-1.5 -8 1.8 -12 q3.3 4 1.8 12 Z" fill="#7fa64a"/>');
+  });
+  return g;
+};
+SC.falls = r => {
+  let g = '<path d="M-46 -30 Q-30 -10 -34 30 L-48 26 Z M46 -30 Q30 -10 34 30 L48 26 Z" fill="#8a6a4a" opacity=".85"/>';
+  for (let i = -3; i <= 3; i++) g += '<path d="M' + (i * 8) + ' -44 q' + (r() * 4 - 2) + ' 30 0 60" stroke="#fff" stroke-width="' + f1(3 + r() * 2) + '" opacity=".8" fill="none" stroke-linecap="round"/>';
+  for (let i = 0; i < 7; i++) g += '<circle cx="' + f1(-30 + i * 10) + '" cy="' + f1(26 + r() * 6) + '" r="' + f1(5 + r() * 4) + '" fill="#fff" opacity=".55"/>';
+  return g + '<path d="M-24 -6 A24 24 0 0 1 24 -6" fill="none" stroke="#ff8a8a" stroke-width="2" opacity=".5"/><path d="M-20 -6 A20 20 0 0 1 20 -6" fill="none" stroke="#ffe27a" stroke-width="2" opacity=".5"/>';
+};
+I.SCENE_BASE = { woodland: '#4b9a44', kopje: '#a3a896', pasture: '#93cc5a', fields: '#e9be4a', pits: '#c9664b', sands: '#e8d6a4', falls: '#58bde0', hidden: '#5a4632' };
+I.scene = (t, x, y, seed) => SC[t] ? '<g transform="translate(' + f1(x) + ',' + f1(y) + ')">' + SC[t](rng(seed + 1)) + '</g>' : '';
 I.tile = (t, x, y, s) => '<g transform="translate(' + x + ',' + y + ') scale(' + (s || 1) + ')">' + (I[t] || I.hidden)() + '</g>';
 I.res = (k, x, y, s) => I.tile(RT[k], x, y, s);
 // standalone svg strings (for cards and inline icons)

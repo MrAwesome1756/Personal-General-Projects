@@ -226,6 +226,7 @@ function renderLobby(v) {
   $('plist').innerHTML = v.players.map((p, i) => '<li><span class="dot" style="background:' + colorHex(p.color) + '"></span><b>' + esc(p.name) + '</b>' +
     (p.bot ? ' ' + DZI.svg('bot', 14) : '') + (p.isHost ? ' <span class="mut small">host</span>' : '') + (p.isMe ? ' <span class="you">YOU</span>' : '') +
     (p.online === false && !p.bot ? ' <span class="mut small">offline</span>' : '') + '<span style="flex:1"></span>' +
+    (p.bot ? (v.isHost ? '<select class="blvl" data-blvl="' + i + '">' + BLV.map(o => '<option value="' + o[0] + '"' + ((p.lvl || 'normal') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' : '<span class="chip blv">' + (BLV.find(o => o[0] === (p.lvl || 'normal')) || BLV[1])[1] + '</span>') : '') +
     (v.isHost && !p.isHost ? '<button class="btn" data-kick="' + i + '" style="padding:5px 10px">Remove</button>' : '') + '</li>').join('');
   const mine = v.players[v.me];
   $('swatches').innerHTML = E.COLORS.map(c => { const taken = v.players.some((p, i) => i !== v.me && p.color === c.id); return '<button data-col="' + c.id + '" class="' + (mine && mine.color === c.id ? 'sel' : '') + '" style="background:' + c.hex + ';' + (taken ? 'opacity:.2' : '') + '"' + (taken ? ' disabled' : '') + '></button>'; }).join('');
@@ -239,7 +240,7 @@ function renderLobby(v) {
   // don't rebuild controls while someone is typing in them
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#sets')) return;
   $('mods').innerHTML = E.MODULES.map(m => '<div class="mod"><label class="switch"><input type="checkbox" data-set="' + m.k + '"' + (S[m.k] ? ' checked' : '') + (host ? '' : ' disabled') + '><span></span></label><div><b>' + m.name + '</b><div class="mut small">' + m.text + '</div></div></div>').join('');
-  const KEY = ['vpToWin', 'mapSize', 'turnSeconds', 'friendlyBaboons'];
+  const KEY = ['vpToWin', 'mapSize', 'turnSeconds', 'botLevel', 'friendlyBaboons'];
   const row = si => {
     let ctl;
     if (si.type === 'bool') ctl = '<label class="switch"><input type="checkbox" data-set="' + si.k + '"' + (S[si.k] ? ' checked' : '') + (host ? '' : ' disabled') + '><span></span></label>';
@@ -257,7 +258,9 @@ function renderLobby(v) {
   $('sets').innerHTML = E.SETTING_INFO.filter(si => KEY.includes(si.k)).map(row).join('') +
     '<details id="moresets" style="grid-column:1/-1"' + (open ? ' open' : '') + '><summary style="cursor:pointer;font-weight:800;color:var(--gold);padding:8px 0">More house rules ▸</summary><div class="set">' + E.SETTING_INFO.filter(si => !KEY.includes(si.k)).map(row).join('') + '</div></details>';
 }
+const BLV = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['expert', 'Expert']];
 document.addEventListener('change', e => {
+  if (e.target.matches && e.target.matches('[data-blvl]')) { send({ t: 'botLevel', i: +e.target.dataset.blvl, lvl: e.target.value }); e.target.blur(); return; }
   if (e.target.matches && e.target.matches('[data-tsel]')) { const v = e.target.value; send({ t: 'settings', v: { turnSeconds: v === 'custom' ? 75 : Number(v) } }); e.target.blur(); return; }
   const k = e.target.dataset && e.target.dataset.set; if (!k) return;
   const val = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? Number(e.target.value) : e.target.value;
@@ -316,37 +319,44 @@ function boardBounds(v) {
 function setVB() { $('board').setAttribute('viewBox', [vb.x, vb.y, vb.w, vb.h].map(n => n.toFixed(1)).join(' ')); }
 
 function pieceDefs(col, id) {
-  return '<linearGradient id="roof' + id + '" x1="0" x2="1"><stop offset="0" stop-color="' + shade(col, .12) + '"/><stop offset=".6" stop-color="' + col + '"/><stop offset=".6" stop-color="' + shade(col, -.15) + '"/><stop offset="1" stop-color="' + shade(col, -.15) + '"/></linearGradient>' +
+  // painted wooden pieces: soft top light, darker underside
+  return '<linearGradient id="wood' + id + '" x1="0" x2="1"><stop offset="0" stop-color="' + shade(col, .28) + '"/><stop offset=".45" stop-color="' + col + '"/><stop offset="1" stop-color="' + shade(col, -.32) + '"/></linearGradient>' +
+    '<linearGradient id="roof' + id + '" x1="0" x2="1"><stop offset="0" stop-color="' + shade(col, .18) + '"/><stop offset=".55" stop-color="' + shade(col, -.08) + '"/><stop offset="1" stop-color="' + shade(col, -.38) + '"/></linearGradient>' +
     '<linearGradient id="band' + id + '" x1="0" x2="1"><stop offset="0" stop-color="' + col + '"/><stop offset="1" stop-color="' + col + '"/></linearGradient>';
 }
+function pcol(id) { const p = view && view.players && view.players[id]; return p ? colorHex(p.color) : '#888'; }
 function rondavel(x, y, id, sc) {
   sc = sc || 1;
+  const ed = shade(pcol(id), -.55);
   return '<g transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ') scale(' + sc + ')">' +
-    '<ellipse cx="2" cy="9" rx="14" ry="4.5" fill="#000" opacity=".18"/>' +
-    '<path d="M-11 -3 V8 A11 4 0 0 0 11 8 V-3 Z" fill="url(#clay)" stroke="#2a1a0a" stroke-width="1.2"/>' +
-    '<path d="M-11 5 A11 4 0 0 0 11 5 V8 A11 4 0 0 1 -11 8 Z" fill="url(#band' + id + ')"/>' +
-    '<path d="M-3 7.5 V1 Q0 -1.5 3 1 V7.5 Z" fill="#3a220e"/>' +
-    '<path d="M-15 -2 Q0 4 15 -2 L1.5 -22 Q0 -24 -1.5 -22 Z" fill="url(#roof' + id + ')" stroke="#1b130c" stroke-width="1.3" stroke-linejoin="round"/>' +
-    '<path d="M-9 -5 L-.5 -20 M-3 -3 L0 -21 M3 -3 L.5 -21 M9 -5 L.8 -20" stroke="#000" stroke-opacity=".22" stroke-width="1"/>' +
-    '<path d="M-15 -2 Q0 4 15 -2" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1"/></g>';
+    '<ellipse cx="3" cy="9" rx="14" ry="4.5" fill="#000" opacity=".28"/>' +
+    '<path d="M-10.5 -3 V7.5 A10.5 3.8 0 0 0 10.5 7.5 V-3 Z" fill="url(#wood' + id + ')" stroke="' + ed + '" stroke-width=".9"/>' +
+    '<path d="M-2.6 7.6 V1.6 Q0 -.6 2.6 1.6 V7.6 Z" fill="' + ed + '" opacity=".75"/>' +
+    '<path d="M-14 -2.5 Q0 3.5 14 -2.5 L1.2 -21 Q0 -22.6 -1.2 -21 Z" fill="url(#roof' + id + ')" stroke="' + ed + '" stroke-width=".9" stroke-linejoin="round"/>' +
+    '<path d="M-14 -2.5 Q0 3.5 14 -2.5" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>' +
+    '<path d="M-6 -6 L-1 -19" stroke="#fff" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/></g>';
 }
 function enclosure(x, y, id, sc) {
   sc = sc || 1;
+  const ed = shade(pcol(id), -.55);
   return '<g transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ') scale(' + sc + ')">' +
-    '<ellipse cx="3" cy="11" rx="21" ry="6" fill="#000" opacity=".18"/>' +
-    '<path d="M-20 -1 Q-20 -7 -12 -8 L12 -8 Q20 -7 20 -1 V8 Q0 16 -20 8 Z" fill="url(#granite)" stroke="#2a1a0a" stroke-width="1.3"/>' +
-    '<path d="M-20 1 Q0 9 20 1 V5 Q0 13 -20 5 Z" fill="url(#band' + id + ')"/>' +
-    '<path d="M-17 3 l3 3 3 -3 3 3 3 -3 3 3 3 -3 3 3 3 -3 3 3 3 -3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.1"/>' +
-    '<path d="M-20 -1 Q0 7 20 -1" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>' +
-    '<path d="M-7 4 L-5 -24 Q0 -29 5 -24 L7 4 Q0 7 -7 4 Z" fill="url(#roof' + id + ')" stroke="#1b130c" stroke-width="1.3"/>' +
-    '<path d="M-6.4 -4 Q0 -2 6.4 -4 M-5.8 -12 Q0 -10 5.8 -12 M-5.3 -19 Q0 -17 5.3 -19" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1"/></g>';
+    '<ellipse cx="3" cy="11" rx="21" ry="6" fill="#000" opacity=".28"/>' +
+    '<path d="M-19 -1 Q-19 -7 -11 -8 L11 -8 Q19 -7 19 -1 V7 Q0 15 -19 7 Z" fill="url(#wood' + id + ')" stroke="' + ed + '" stroke-width=".9"/>' +
+    '<path d="M-19 -1 Q0 7 19 -1" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>' +
+    '<path d="M-15 2.5 l3 2.5 3 -2.5 3 2.5 3 -2.5 3 2.5 3 -2.5 3 2.5 3 -2.5 3 2.5 3 -2.5" fill="none" stroke="' + ed + '" stroke-opacity=".45" stroke-width="1"/>' +
+    '<path d="M-7 4 L-5 -24 Q0 -29 5 -24 L7 4 Q0 7 -7 4 Z" fill="url(#roof' + id + ')" stroke="' + ed + '" stroke-width=".9"/>' +
+    '<path d="M-3.4 -2 L-2.6 -22" stroke="#fff" stroke-opacity=".3" stroke-width="1.6" stroke-linecap="round"/></g>';
 }
 function pathPiece(a, b, col) {
   const A = P(a.x + (b.x - a.x) * .17, a.y + (b.y - a.y) * .17), B = P(a.x + (b.x - a.x) * .83, a.y + (b.y - a.y) * .83);
   const ln = (dy, c, w, extra) => '<line x1="' + A[0].toFixed(1) + '" y1="' + (A[1] + dy).toFixed(1) + '" x2="' + B[0].toFixed(1) + '" y2="' + (B[1] + dy).toFixed(1) + '" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round"' + (extra || '') + '/>';
-  return ln(3, '#000', 10, ' opacity=".15"') + ln(0, '#3a2a1a', 11) + ln(0, col, 7.5);
+  return ln(3.5, '#000', 9, ' opacity=".25"') + ln(1.2, shade(col, -.5), 8.5) + ln(0, col, 7) + ln(-1.6, shade(col, .4), 2, ' opacity=".7"');
 }
 
+// paper-grain texture for the printed tiles, made once
+const GRAIN = (() => { try { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), d = x.createImageData(128, 128);
+  for (let i = 0; i < d.data.length; i += 4) { const n = Math.random(); const v = n < .5 ? 0 : 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = Math.floor(Math.abs(n - .5) * 2 * 38); }
+  x.putImageData(d, 0, 0); return c.toDataURL(); } catch (e) { return ''; } })();
 function renderBoard(v) {
   const svg = $('board'), t = E.topology(v.board.hexes);
   const key = v.code + '|' + v.board.hexes.length + '|' + v.board.hexes.map(h => h.q).join('');
@@ -357,6 +367,7 @@ function renderBoard(v) {
     '<linearGradient id="clay" x1="0" x2="1"><stop offset="0" stop-color="#f3dfb8"/><stop offset=".6" stop-color="#d9b88a"/><stop offset="1" stop-color="#9c7a4c"/></linearGradient>' +
     '<linearGradient id="granite" x1="0" x2="1"><stop offset="0" stop-color="#d8d2c6"/><stop offset=".6" stop-color="#a9a297"/><stop offset="1" stop-color="#6e685f"/></linearGradient>' +
     '<linearGradient id="hexshade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>' +
+    (GRAIN ? '<pattern id="grain" width="128" height="128" patternUnits="userSpaceOnUse"><image href="' + GRAIN + '" width="128" height="128"/></pattern>' : '') +
     '<clipPath id="tokclip"><circle r="23"/></clipPath><clipPath id="portclip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>';
   v.players.forEach((p, i) => { defs += pieceDefs(colorHex(p.color), i); });
   defs += '</defs>';
@@ -369,22 +380,23 @@ function renderBoard(v) {
     sides += big(hi, 1.1, 2, ' fill="#f1dca4" stroke="#f1dca4" stroke-width="8" stroke-linejoin="round"');
   });
   v.board.hexes.forEach((hx, hi) => {
-    const col = DZI.TILE[hx.t] || DZI.TILE.hidden;
-    sides += poly(hi, D, ' fill="' + shade(col, -.35) + '" stroke="' + shade(col, -.35) + '" stroke-width="2" stroke-linejoin="round"');
-    tops += poly(hi, 0, ' fill="' + col + '" stroke="#fbefc9" stroke-width="3.5" stroke-linejoin="round"') + big(hi, .9, 0, ' fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-linejoin="round"');
+    const col = DZI.SCENE_BASE[hx.t] || DZI.TILE.hidden;
+    sides += poly(hi, D, ' fill="' + shade(col, -.4) + '" stroke="' + shade(col, -.4) + '" stroke-width="2" stroke-linejoin="round"');
     const c = E.hexCenter(hx.q, hx.r), cc = P(c.x, c.y), cx = cc[0], cy = cc[1];
     const popi = hx.n && glowUntil > Date.now() && hx.n === glowNum && hi !== v.board.baboon;
-    deco += (popi ? '<g class="popic">' : '<g>') + DZI.tile(hx.t, cx, cy - (hx.n ? 17 : 2), hx.n ? 1.3 : 1.6) + '</g>';
+    tops += poly(hi, 0, ' fill="' + col + '"') + (hx.t === 'hidden' ? DZI.tile('hidden', cx, cy, 1.4) : (popi ? '<g class="popic">' : '<g>') + DZI.scene(hx.t, cx, cy, hi * 7 + (v.code || '').charCodeAt(0)) + '</g>') +
+      poly(hi, 0, ' fill="url(#grain)" opacity=".5" pointer-events="none"') + poly(hi, 0, ' fill="url(#hexshade)" stroke="#f3e4bd" stroke-width="2.5" stroke-linejoin="round" pointer-events="none"') +
+      big(hi, .93, 0, ' fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5" stroke-linejoin="round" pointer-events="none"');
     if (hx.t === 'falls') deco += '<text x="' + cx + '" y="' + (cy + 30) + '" font-family="Fredoka" font-size="10" font-weight="700" text-anchor="middle" fill="#fff" stroke="#1f7fa8" stroke-width="3" paint-order="stroke">' + (v.bridge != null ? 'FALLS BRIDGE' : 'VICTORIA FALLS') + '</text>';
     if (hx.n && glowUntil > Date.now() && hx.n === glowNum && hi !== v.board.baboon) tops += poly(hi, 0, ' class="glowhex" fill="#000" fill-opacity=".22" stroke="#ffd84a" stroke-width="5" stroke-linejoin="round"');
     if (hx.n) {
       const hot = hx.n === 6 || hx.n === 8;
       const rolled = v.turn && v.turn.dice && v.turn.rolled && (v.turn.dice[0] + v.turn.dice[1]) === hx.n;
-      deco += '<g transform="translate(' + cx + ',' + (cy + 16) + ')"><rect x="-15" y="-13" width="30" height="30" rx="8" fill="#000" opacity=".18"/>' +
-        '<rect x="-15" y="-15" width="30" height="30" rx="8" fill="#fffaf0" stroke="' + (rolled ? '#ffb800' : '#3a2a1a') + '" stroke-width="' + (rolled ? 3.5 : 1.5) + '"/>' +
-        '<text y="4" font-family="Fredoka" font-weight="700" font-size="' + (hot ? 19 : 17) + '" text-anchor="middle" fill="' + (hot ? '#d62f2f' : '#2a1a0a') + '">' + hx.n + '</text>';
+      deco += '<g transform="translate(' + cx + ',' + cy + ')"><circle cx="1" cy="2.5" r="17" fill="#000" opacity=".25"/>' +
+        '<circle r="17" fill="url(#tok)" stroke="' + (rolled ? '#ffb800' : '#9c7f55') + '" stroke-width="' + (rolled ? 3.5 : 1.2) + '"/><circle r="14.5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1"/>' +
+        '<text y="4" font-family="Georgia,\'Times New Roman\',serif" font-weight="700" font-size="' + (hot ? 17 : 15) + '" text-anchor="middle" fill="' + (hot ? '#c62828' : '#2a1a0a') + '">' + hx.n + '</text>';
       const pips = E.PIPS[hx.n];
-      for (let i = 0; i < pips; i++) deco += '<circle cx="' + ((i - (pips - 1) / 2) * 3.6).toFixed(1) + '" cy="10" r="1.3" fill="' + (hot ? '#d62f2f' : '#2a1a0a') + '"/>';
+      for (let i = 0; i < pips; i++) deco += '<circle cx="' + ((i - (pips - 1) / 2) * 3.4).toFixed(1) + '" cy="10" r="1.25" fill="' + (hot ? '#c62828' : '#2a1a0a') + '"/>';
       deco += '</g>';
     }
     if (hx.animal) deco += '<g transform="translate(' + (cx + 25) + ',' + (cy + 20) + ')"><circle r="10" fill="#fffaf0" stroke="#3a2a1a" stroke-width="1.5"/><text y="4.5" font-size="12" text-anchor="middle">' + E.ANIMAL_ICON[hx.animal] + '</text></g>';
