@@ -3,13 +3,13 @@
 'use strict';
 const I = {};
 const OL = 'stroke="#3a2a1a" stroke-width="1.6" stroke-linejoin="round"';
-// Mopane woodland: two chunky acacia-style trees
+// Mopane woodland: one chunky tree
 I.woodland = () =>
   '<g>' +
-  '<rect x="6" y="2" width="3.6" height="12" rx="1.5" fill="#7a4a24" ' + OL + '/>' +
-  '<ellipse cx="7.8" cy="-1" rx="11" ry="6.5" fill="#2f8f3a" ' + OL + '/><ellipse cx="5" cy="-3" rx="5" ry="2.4" fill="#5cc15a"/>' +
-  '<rect x="-9" y="-2" width="4" height="16" rx="1.6" fill="#8a552a" ' + OL + '/>' +
-  '<ellipse cx="-7" cy="-6" rx="13" ry="8" fill="#3aa346" ' + OL + '/><ellipse cx="-10" cy="-9" rx="6" ry="3" fill="#6fd16a"/>' +
+  '<path d="M-2.8 16 L-2 2 L-7 -3 M2.8 16 L2 2 L7 -4" fill="#8a552a" stroke="#3a2a1a" stroke-width="1.6" stroke-linejoin="round"/>' +
+  '<rect x="-2.8" y="0" width="5.6" height="16" rx="2" fill="#8a552a" ' + OL + '/>' +
+  '<path d="M-15 -2 Q-19 -9 -12 -13 Q-11 -20 -3 -19 Q2 -23 8 -18 Q16 -18 15 -10 Q20 -4 13 1 Q8 5 0 2 Q-8 5 -15 -2 Z" fill="#3aa346" ' + OL + '/>' +
+  '<path d="M-10 -9 Q-8 -15 -2 -14 Q2 -18 6 -14" fill="none" stroke="#6fd16a" stroke-width="3" stroke-linecap="round"/>' +
   '</g>';
 // Granite kopje: balancing rocks
 I.kopje = () =>
